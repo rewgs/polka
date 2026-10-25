@@ -9,24 +9,44 @@ Most of my dotfiles setup scripts do the following:
 
 It'd be nice to just be able to run an executable: `polka`.
 
-<!-- TODO: It'd be cute if polka.json was .dot instead ("dot dot" lmao). -->
+Place a `polka.json` file in your `dotfiles` directory root to define presets, etc.
 
-A config file, `polka.json`, could exist in each applications' dotfiles dir, and would specify any and all possible options.
+A config file, `dot.json`, must exist in each applications' dotfiles/<app> dir.
 
 ## config
 
+### `polka.json`
+
 ```json
 {
-    "name": "name",
+    "presets": {
+        "<preset1-name>": ["app1", "app2", "etc"]
+        "<preset2-name>": ["app3", "app4", "app5", "etc"]
+    }
+}
+```
+
+### `dot.json`
+
+```json
+{
+    // The name of the application. Gets from the parent directory's name.
+    "name": "<name>",
+
+    // (optional) Used for checking if the application is installed in cases where the name of
+    // the app (and thus its dotfiles directory name) differs from its executable name,
+    // e.g. neovim vs nvim.
+    "exe": "<exe>",
 
     // Like package.json files, these can be called from the command line.
     // The only one that is required is "setup," which runs the specified file for the specified OS.
-    // OS options: darwin, linux, unix (darwin + linux), windows
+    // OS options: darwin, linux, windows
     // If the OS option is excluded and it's simply written as e.g. `"setup": "setup.py"`,
     // that one script will be used on all operating systems.
     "scripts": {
         "setup": {
-            "unix": "setup.sh",
+            "darwin": "setup.sh",
+            "linux": "setup.sh",
             "windows": "setup.ps1"
         },
     }
@@ -43,6 +63,8 @@ polka
             -t, --from-template <name>
             -d, --dir-per-host <boolean>: Creates a subdirectory in the dots directory for the current host.
         setup <path>: Set up the specified application
+    setup
+        -p, --preset <name>: Specify a preset defined in polka.json. If a "default" preset exists and this flag is omitted, it is used; if this flag is omitted and no "default" preset exists, sets up all applications with directories that contain `dot.json` files.
 ```
 
 ## for now

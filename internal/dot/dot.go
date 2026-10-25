@@ -1,18 +1,20 @@
 package dot
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // Dot represents a directory containing configuration files and setup scripts for an application.
 // The minimum required contents are:
 // - dots dir
 // - README.md file
-// - polka.json file
+// - dot.json file
 type Dot struct {
 	Name       string
 	Root       string
@@ -21,7 +23,7 @@ type Dot struct {
 	ConfigFile string
 }
 
-// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank README.md file, and a bare polka.json config file.
+// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank README.md file, and a bare dot.json config file.
 func (d *Dot) Init() error {
 	// 0755 sets standard permissions (owner: read/write/execute, group/others: read/execute)
 	err := os.Mkdir(d.DotsDir, 0755)
@@ -46,9 +48,10 @@ func (d *Dot) Init() error {
 			return fmt.Errorf("error opening file: %w", err)
 		}
 	}
+	d.startReadmeFile()
 	defer readmeFile.Close()
 
-	// polka.json config file
+	// dot.json config file
 	//
 	// O_CREATE: create a new readmeFile if none exists
 	// O_EXCL: used with O_CREATE, readmeFile must not exist
@@ -67,9 +70,41 @@ func (d *Dot) Init() error {
 	return nil
 }
 
-// startConfigFile writes the bare minimum required for a polka.json file:
+// Setup runs the Dot's setup script as specified by its dot.json file.
+func (d *Dot) Setup() error {
+}
+
+func (d *Dot) GetConfigData() (*ConfigData, error) {
+	data, err := os.ReadFile(d.ConfigFile)
+	if err != nil {
+		return nil, err
+	}
+
+	var configData ConfigData
+	if err := json.Unmarshal(data, &configData); err != nil {
+		return nil, err
+	}
+
+	return &configData, nil
+}
+
+func (d *Dot) getSetupScript() (string, error) {
+	configData, err := d.GetConfigData()
+	if err != nil {
+		return "", err
+	}
+}
+
+// startConfigFile writes the bare minimum required for a dot.json file:
 // "name": <name>
 func (d *Dot) startConfigfile() {
+	// TODO:
+}
+
+// startReadmeFile writes the bare minimum required for a dot's README.md file:
+// # <name>
+func (d *Dot) startReadmeFile() {
+	// TODO:
 }
 
 // NewDot returns a newly-instantiated Dot struct. Does not perform any filesystem operations.
@@ -79,7 +114,7 @@ func NewDot(name string, root string) (*Dot, error) {
 		Root:       root,
 		DotsDir:    filepath.Join(root, "dots"),
 		ReadmeFile: filepath.Join(root, "README.md"),
-		ConfigFile: filepath.Join(root, "polka.json"),
+		ConfigFile: filepath.Join(root, "dot.json"),
 	}, nil
 }
 
