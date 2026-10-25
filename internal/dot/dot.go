@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 )
 
 // Dot represents a directory containing configuration files and setup scripts for an application.
@@ -116,23 +115,4 @@ func NewDot(name string, root string) (*Dot, error) {
 		ReadmeFile: filepath.Join(root, "README.md"),
 		ConfigFile: filepath.Join(root, "dot.json"),
 	}, nil
-}
-
-func checkDirAccess(path string) error {
-	info, err := os.Stat(path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("directory does not exist: %w", err)
-		}
-		if errors.Is(err, fs.ErrPermission) {
-			return fmt.Errorf("permission denied: %w", err)
-		}
-		return err
-	}
-
-	if !info.IsDir() {
-		return fmt.Errorf("path is not a directory")
-	}
-
-	return nil
 }

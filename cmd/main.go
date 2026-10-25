@@ -4,11 +4,15 @@ import (
 	"context"
 	"log"
 	"os"
+	"path/filepath"
 
+	"github.com/rewgs/polka/internal/polka"
 	"github.com/urfave/cli/v3"
 )
 
 func main() {
+	var presetName string
+
 	cmd := &cli.Command{
 		Name:  "polka",
 		Usage: "setup one or more of your dotfiles",
@@ -51,16 +55,42 @@ func main() {
 				Usage: "setup your dotfiles",
 				Flags: []cli.Flag{
 					&cli.StringFlag{
-						Name:    "preset",
-						Aliases: []string{"p"},
-						Usage:   "specify a setup preset",
+						Name:        "preset",
+						Aliases:     []string{"p"},
+						Usage:       "specify a setup preset",
+						Destination: &presetName,
 					},
 				},
 			},
+		},
+		Action: func(ctx context.Context, c *cli.Command) error {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+
+			path := filepath.Join(cwd, "polka.json")
+			config, err := polka.NewConfig(path)
+
+			preset, err := polka.NewPreset(config, presetName)
+			if err != nil {
+				return err
+			}
+
+			err = preset.Run()
+			if err != nil {
+				return err
+			}
+
+			return nil
 		},
 	}
 
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func getConfigData() (*polka.ConfigData, error) {
+
 }
