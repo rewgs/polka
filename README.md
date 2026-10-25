@@ -7,13 +7,29 @@ Most of my dotfiles setup scripts do the following:
     - If one does not exist, it lists the ones that are present, asks if you want to use one as a base, or make a new one (this simply results in a new, empty directory with the host's name).
         - If you make a new one, it will ask if you want to copy or just use (i.e. symlink to) the specified config.
 
-It'd be nice to just be able to run an executable: `polka`. A config file would specify any and all possible options; those that aren't will by checked when run (unless the `--skip-missing` cli arg is supplied or the config specifies `skip-missing: true`)
+It'd be nice to just be able to run an executable: `polka`.
+
+<!-- TODO: It'd be cute if polka.json was .dot instead ("dot dot" lmao). -->
+
+A config file, `polka.json`, could exist in each applications' dotfiles dir, and would specify any and all possible options.
 
 ## config
 
-```
-preset: name, or Ask: If <name>, that preset will be used when run. If Ask, setup will ask the user which preset to use.
-skip-missing <bool (default: true)>: If true, options not explicitly set in the config file will be asked.
+```json
+{
+    "name": "name",
+
+    // Like package.json files, these can be called from the command line.
+    // The only one that is required is "setup," which runs the specified file for the specified OS.
+    // OS options: darwin, linux, unix (darwin + linux), windows
+    // If the OS option is excluded and it's simply written as e.g. `"setup": "setup.py"`,
+    // that one script will be used on all operating systems.
+    "scripts": {
+        "setup": {
+            "unix": "setup.sh",
+            "windows": "setup.ps1"
+        },
+    }
 ```
 
 ## cli
@@ -24,11 +40,9 @@ polka
         new: Create scaffold for new app dotfiles
             -n, --name <name>
             -p, --path <path>
-
+            -t, --from-template <name>
+            -d, --dir-per-host <boolean>: Creates a subdirectory in the dots directory for the current host.
         setup <path>: Set up the specified application
-            -r, --recursive: Looks for polka.json files and runs configuration setup recursively.
-            -C, --ignore-config: Ignores the polka config file; only runs with cli args.
-            -s, --setup-file: Specify which setup file to use. If not specified, polka will infer which one to run.
 ```
 
 ## for now
