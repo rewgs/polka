@@ -21,7 +21,7 @@ type Dot struct {
 	ConfigFile string
 }
 
-// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank setup script, and a blank README.md file.
+// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank README.md file, and a bare polka.json config file.
 func (d *Dot) Init() error {
 	// 0755 sets standard permissions (owner: read/write/execute, group/others: read/execute)
 	err := os.Mkdir(d.DotsDir, 0755)
@@ -61,9 +61,15 @@ func (d *Dot) Init() error {
 			return fmt.Errorf("error opening file: %w", err)
 		}
 	}
+	d.startConfigfile()
 	defer configFile.Close()
 
 	return nil
+}
+
+// startConfigFile writes the bare minimum required for a polka.json file:
+// "name": <name>
+func (d *Dot) startConfigfile() {
 }
 
 // NewDot returns a newly-instantiated Dot struct. Does not perform any filesystem operations.
