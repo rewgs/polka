@@ -6,91 +6,73 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
-// Dot represents an application config directory in a dotfiles repo.
+// Dot represents a directory containing configuration files and setup scripts for an application.
+// The minimum required contents are:
+// - dots
+// - setup script
+// - README.md
 type Dot struct {
+	Name       string
+	Root       string
 	DotsDir    string
-	SetupFiles []string
+	ReadmeFile string
 }
 
-func newSetup(name string, fileExt string) (*interpreter, error) {
-	l := interpreter{
-		Name: name,
-		Ext:  fileExt,
-	}
-
-	return &l, nil
-}
-
-func NewDot(pwd string) (*Dot, error) {
-	dotsDir := filepath.Join(pwd)
-	can, err := checkDirAccess(dotsDir)
+// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank setup script, and a blank README.md file.
+func (d *Dot) Init() error {
+	// 0755 sets standard permissions (owner: read/write/execute, group/others: read/execute)
+	err := os.Mkdir(d.DotsDir, 0755)
 	if err != nil {
-		return nil, err
-	}
-	if !can {
-		return nil, fmt.Errorf("error: cannot access %s", dotsDir)
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("dots dir of %s already exists: %s", d.Name, d.DotsDir)
+		} else {
+			return err
+		}
 	}
 
-	setupFiles, err := findFilesByNameWithoutExt(pwd, "setup")
+	// O_CREATE: create a new file if none exists
+	// O_EXCL: used with O_CREATE, file must not exist
+	// O_WRONLY: open for writing only
+	file, err := os.OpenFile(d.ReadmeFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
 	if err != nil {
-		return nil, err
+		if os.IsExist(err) {
+			return fmt.Errorf("file already exists: %s", file.Name())
+		} else {
+			return fmt.Errorf("error opening file: %w", err)
+		}
 	}
-	if len(setupFiles) < 1 {
-		return nil, fmt.Errorf("error: no setup files found at %s", pwd)
-	}
+	defer file.Close()
 
-	d := Dot{
-		DotsDir:    dotsDir,
-		SetupFiles: setupFiles,
-	}
-
-	return &d, nil
+	return nil
 }
 
-func checkDirAccess(path string) (bool, error) {
+// NewDot returns a newly-instantiated Dot struct. Does not perform any filesystem operations.
+func NewDot(name string, root string) (*Dot, error) {
+	return &Dot{
+		Name:       name,
+		Root:       root,
+		DotsDir:    filepath.Join(root, "dots"),
+		ReadmeFile: filepath.Join(root, "README.md"),
+	}, nil
+}
+
+func checkDirAccess(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return false, fmt.Errorf("directory does not exist: %w", err)
+			return fmt.Errorf("directory does not exist: %w", err)
 		}
 		if errors.Is(err, fs.ErrPermission) {
-			return false, fmt.Errorf("permission denied: %w", err)
+			return fmt.Errorf("permission denied: %w", err)
 		}
-		return false, err
+		return err
 	}
 
 	if !info.IsDir() {
-		return false, fmt.Errorf("path is not a directory")
+		return fmt.Errorf("path is not a directory")
 	}
 
-	return true, nil
-}
-
-func findFilesByNameWithoutExt(root, targetName string) ([]string, error) {
-	var results []string
-
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-
-		name := entry.Name()
-		// Strip the extension from the filename
-		ext := filepath.Ext(name)
-		nameWithoutExt := strings.TrimSuffix(name, ext)
-
-		if nameWithoutExt == targetName {
-			results = append(results, filepath.Join(root, name))
-		}
-	}
-
-	return results, nil
+	return nil
 }
