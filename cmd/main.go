@@ -91,6 +91,5 @@ func main() {
 	}
 }
 
-func getConfigData() (*polka.ConfigData, error) {
-
-}
+// func getConfigData() (*polka.ConfigData, error) {
+// }

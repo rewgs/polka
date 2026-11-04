@@ -69,8 +69,12 @@ func (d *Dot) Init() error {
 	return nil
 }
 
+// TODO:
+//
 // Setup runs the Dot's setup script as specified by its dot.json file.
 func (d *Dot) Setup() error {
+	// ...
+	return nil
 }
 
 func (d *Dot) GetConfigData() (*ConfigData, error) {
@@ -87,12 +91,14 @@ func (d *Dot) GetConfigData() (*ConfigData, error) {
 	return &configData, nil
 }
 
-func (d *Dot) getSetupScript() (string, error) {
-	configData, err := d.GetConfigData()
-	if err != nil {
-		return "", err
-	}
-}
+// TODO:
+//
+// func (d *Dot) getSetupScript() (string, error) {
+// 	configData, err := d.GetConfigData()
+// 	if err != nil {
+// 		return "", err
+// 	}
+// }
 
 // startConfigFile writes the bare minimum required for a dot.json file:
 // "name": <name>
