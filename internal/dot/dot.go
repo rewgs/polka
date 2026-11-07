@@ -20,6 +20,7 @@ type Dot struct {
 	DotsDir    string
 	ReadmeFile string
 	ConfigFile string
+	ParentDir  string // NOTE: Always check for zero value when reading this.
 }
 
 // Init performs all initialiation functions for a new Dot -- creates dots dir, a blank README.md file, and a bare dot.json config file.
@@ -113,12 +114,27 @@ func (d *Dot) startReadmeFile() {
 }
 
 // NewDot returns a newly-instantiated Dot struct. Does not perform any filesystem operations.
-func NewDot(name string, root string) (*Dot, error) {
-	return &Dot{
+func NewDot(name string, root string, opts ...option) (*Dot, error) {
+	d := Dot{
 		Name:       name,
 		Root:       root,
 		DotsDir:    filepath.Join(root, "dots"),
 		ReadmeFile: filepath.Join(root, "README.md"),
 		ConfigFile: filepath.Join(root, "dot.json"),
-	}, nil
+	}
+
+	for _, opt := range opts {
+		opt(&d)
+	}
+
+	return &d, nil
+}
+
+// option defines a function that modifies a Dot
+type option func(*Dot)
+
+func WithParentDir(parentDir string) option {
+	return func(d *Dot) {
+		d.ParentDir = parentDir
+	}
 }

@@ -37,14 +37,19 @@ func main() {
 								Usage:   "the path in which to place the new dotfiles scaffold",
 							},
 							&cli.StringFlag{
-								Name:    "template",
+								Name:    "from-template",
 								Aliases: []string{"t"},
 								Usage:   "specify the template from which the scaffold should be based",
 							},
 							&cli.StringFlag{
-								Name:    "host-dirs",
+								Name:    "dir-per-host",
 								Aliases: []string{"h"},
 								Usage:   "create a subdirectory in the dots directory for the current host.",
+							},
+							&cli.StringSliceFlag{
+								Name:    "with-theme(s)",
+								Aliases: []string{"T"},
+								Usage:   "specify which theme or themes you use with this tool.",
 							},
 						},
 					},

@@ -49,7 +49,11 @@ A config file, `dot.json`, must exist in each applications' dotfiles/<app> dir.
             "linux": "setup.sh",
             "windows": "setup.ps1"
         },
-    }
+    },
+    "themes": [
+        "onedark",
+        "gruvbox-material"
+    ]
 ```
 
 ## cli
@@ -62,6 +66,7 @@ polka
             -p, --path <path>
             -t, --from-template <name>
             -d, --dir-per-host <boolean>: Creates a subdirectory in the dots directory for the current host.
+            -T, --with-theme(s) <theme-name>, <theme-name-2>, ...
         setup <path>: Set up the specified application
     setup
         -p, --preset <name>: Specify a preset defined in polka.json. If a "default" preset exists and this flag is omitted, it is used; if this flag is omitted and no "default" preset exists, sets up all applications with directories that contain `dot.json` files.
