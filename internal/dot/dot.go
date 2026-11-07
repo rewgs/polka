@@ -51,6 +51,8 @@ func (d *Dot) Init() error {
 	d.startReadmeFile()
 	defer readmeFile.Close()
 
+	// TODO: Maybe make this a member function? Like how polka.App is doing it.
+	//
 	// dot.json config file
 	//
 	// O_CREATE: create a new readmeFile if none exists

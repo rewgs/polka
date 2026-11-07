@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -69,13 +70,11 @@ func main() {
 			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
-			cwd, err := os.Getwd()
-			if err != nil {
-				return err
-			}
+			dotfilesDir := getDotfilesDir()
 
-			path := filepath.Join(cwd, "polka.json")
 			config, err := polka.NewConfig(path)
+			if err != nil {
+			}
 
 			preset, err := polka.NewPreset(config, presetName)
 			if err != nil {
