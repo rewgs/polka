@@ -5,6 +5,7 @@ import (
 	"os"
 )
 
+// Config represents Polka's polka.json config file.
 type Config struct {
 	Path string
 	Data *ConfigData

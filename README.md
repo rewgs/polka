@@ -19,10 +19,18 @@ A config file, `dot.json`, must exist in each applications' dotfiles/<app> dir.
 
 ```json
 {
-    "presets": {
-        "<preset1-name>": ["app1", "app2", "etc"]
-        "<preset2-name>": ["app3", "app4", "app5", "etc"]
-    }
+    "presets": [
+        {
+            "name": "<preset1>",
+            "platforms": ["macOS", "Linux"],
+            "apps": ["app1", "app2", "etc"]
+        },
+        {
+            "name": "<preset2>",
+            "platforms": ["macOS", "Linux", "Windows"],
+            "apps": ["app3", "app4", "app5", "etc"]
+        }
+    ]
 }
 ```
 
