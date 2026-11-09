@@ -25,10 +25,10 @@ func NewApp(opts ...option) (*App, error) {
 	return &a, nil
 }
 
-func (a *App) GetConfigData() {
-	path, contents := a.getConfigFile()
-	// TODO: Read contents, parse
-}
+// func (a *App) GetConfigData() {
+// path, contents := a.getConfigFile()
+// TODO: Read contents, parse
+// }
 
 func (a *App) getConfigFile() (path string, contents []byte) {
 	path = filepath.Join(a.Root, "polka.json")

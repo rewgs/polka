@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"errors"
+	// "errors"
 	"log"
 	"os"
 	"path/filepath"
 
-	"github.com/rewgs/polka/internal/polka"
+	// "github.com/rewgs/polka/internal/polka"
 	"github.com/urfave/cli/v3"
 )
 
@@ -70,21 +70,21 @@ func main() {
 			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
-			dotfilesDir := getDotfilesDir()
+			// dotfilesDir := getDotfilesDir()
 
-			config, err := polka.NewConfig(path)
-			if err != nil {
-			}
+			// config, err := polka.NewConfig(path)
+			// if err != nil {
+			// }
 
-			preset, err := polka.NewPreset(config, presetName)
-			if err != nil {
-				return err
-			}
+			// preset, err := polka.NewPreset(config, presetName)
+			// if err != nil {
+			// 	return err
+			// }
 
-			err = preset.Run()
-			if err != nil {
-				return err
-			}
+			// err = preset.Run()
+			// if err != nil {
+			// 	return err
+			// }
 
 			return nil
 		},
@@ -97,3 +97,18 @@ func main() {
 
 // func getConfigData() (*polka.ConfigData, error) {
 // }
+
+func getDotfilesDir() string {
+	dotfilesDir, exists := os.LookupEnv("DOTFILES")
+	if !exists {
+		dir, err := os.Getwd()
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		if filepath.Base(dir) == "dotfiles" {
+			return dir
+		}
+	}
+	return dotfilesDir
+}

@@ -80,13 +80,13 @@ func (d *Dot) Setup() error {
 	return nil
 }
 
-func (d *Dot) GetConfigData() (*ConfigData, error) {
+func (d *Dot) GetConfigData() (*configData, error) {
 	data, err := os.ReadFile(d.ConfigFile)
 	if err != nil {
 		return nil, err
 	}
 
-	var configData ConfigData
+	var configData configData
 	if err := json.Unmarshal(data, &configData); err != nil {
 		return nil, err
 	}
