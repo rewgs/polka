@@ -42,10 +42,10 @@ Every app switches, and each running one reloads live: kitty, nvim, tmux, Hyprla
 | Feature                                                                                   | State                                                                               |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `polka theme` (switch every app's theme, layered overrides, theme fallbacks, live reload) | **Works.** Used daily on Linux.                                                     |
-| Loading and validating `dot.json` / polka's config                                       | **Works.**                                                                          |
+| Loading and validating `dot.json` / polka's config                                        | **Works.**                                                                          |
 | Per-host config lookup ("this machine has no config; use or copy another host's?")        | **Works.** Used by `polka theme`. Not yet by setup.                                 |
 | `polka setup` (run each app's setup, replacing the `setup.sh` scripts)                    | **Not implemented.** The command exists but does nothing.                           |
-| Presets in polka's config (named groups of apps per platform)                            | **Not implemented.** They're parsed, but nothing uses them yet.                     |
+| Presets in polka's config (named groups of apps per platform)                             | **Not implemented.** They're parsed, but nothing uses them yet.                     |
 | `polka dot new` (scaffold a new app directory)                                            | **Not implemented.** The command and flags exist but do nothing.                    |
 | macOS                                                                                     | **Untested.** Nothing is Linux-only by design, but it hasn't been run on a Mac yet. |
 | Windows                                                                                   | **Untested.** Reload commands run through `sh`.                                     |
@@ -63,12 +63,12 @@ make install PREFIX=/usr/local   # or somewhere else
 
 On Linux, `make install` also adds an app launcher entry, so you can switch themes from fuzzel, rofi, or any launcher that reads `.desktop` files. Type `theme`, press enter, and pick from a menu of themes (the current one is marked), or `toggle`. Variables:
 
-| Variable | Default | |
-| --- | --- | --- |
-| `LAUNCHER_WORD` | `theme` | The entry's name: what you type in the launcher. |
-| `LAUNCHER_MENU` | `fuzzel --dmenu --prompt '<word>: '` | The menu command. Any dmenu-style command works: `rofi -dmenu`, `wofi --dmenu`, `tofi`, `bemenu`, ... |
-| `APPS_DIR` | `$XDG_DATA_HOME/applications`, else `~/.local/share/applications` | Where the entry goes. |
-| `DESKTOP` | `1` | `DESKTOP=0` skips it. |
+| Variable        | Default                                                           |                                                                                                       |
+| --------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `LAUNCHER_WORD` | `theme`                                                           | The entry's name: what you type in the launcher.                                                      |
+| `LAUNCHER_MENU` | `fuzzel --dmenu --prompt '<word>: '`                              | The menu command. Any dmenu-style command works: `rofi -dmenu`, `wofi --dmenu`, `tofi`, `bemenu`, ... |
+| `APPS_DIR`      | `$XDG_DATA_HOME/applications`, else `~/.local/share/applications` | Where the entry goes.                                                                                 |
+| `DESKTOP`       | `1`                                                               | `DESKTOP=0` skips it.                                                                                 |
 
 `make uninstall` removes the binary and the entry. Without a checkout: `go install github.com/rewgs/polka/cmd/polka@latest` (or `@<commit>`), then `polka theme desktop` for the launcher entry.
 
@@ -259,13 +259,13 @@ Polka validates the whole file and reports every problem at once.
 }
 ```
 
-| Field               | Description                                                                                                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `themes`            | The themes `polka theme` offers, in order: the order `toggle` and the menu use. Each theme is listed once; an app has it if the app's base theme file exists.          |
-| `themes[].name`     | The theme's name, as used in `{theme}` in each app's `dot.json`.                                                                                                        |
-| `themes[].fallback` | Optional. The theme to use for apps that don't have this one (see [Theme fallbacks](#theme-fallbacks)). Apps with neither are left alone.                               |
+| Field               | Description                                                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `themes`            | The themes `polka theme` offers, in order: the order `toggle` and the menu use. Each theme is listed once; an app has it if the app's base theme file exists.                      |
+| `themes[].name`     | The theme's name, as used in `{theme}` in each app's `dot.json`.                                                                                                                   |
+| `themes[].fallback` | Optional. The theme to use for apps that don't have this one (see [Theme fallbacks](#theme-fallbacks)). Apps with neither are left alone.                                          |
 | `dotfiles`          | Optional. The dotfiles directory (`~/` allowed). Checked after `--dotfiles` and `$DOTFILES`, which matters when polka runs from an app launcher, without your shell's environment. |
-| `presets`           | Named lists of apps per platform, for `polka setup`. Parsed, not used yet.                                                                                              |
+| `presets`           | Named lists of apps per platform, for `polka setup`. Parsed, not used yet.                                                                                                         |
 
 ## Per-machine state
 
@@ -291,43 +291,44 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
     - `reload`: make the running app reload its config (`theme.reload` today).
     - Alongside the existing (unimplemented) `new`.
     - **Scripts live in a `scripts/` directory in each dot**, named after the command they implement:
-      ```
-      kitty/
-      ├── dot.json
-      ├── dots/
-      └── scripts/
-          ├── setup.sh        <- `polka dot kitty setup`
-          ├── reload.sh       <- `polka dot kitty reload`
-          └── install/        <- a command can be a directory of scripts, e.g. one per
-              ├── pacman.sh      package manager or OS, chosen by a preference or flag
-              └── brew.sh        (like the dotfiles' polka/install/methods/)
-      ```
-      The command name maps to the file or directory, so `dot.json` would only need `scripts` entries to override the convention, e.g. per OS or for an unusual name. This replaces today's `setup.sh` at each dot's root (and `scripts.setup` in `dot.json`), and the dotfiles' `polka/install/` would move to `polka/scripts/install/`.
+        ```
+        kitty/
+        ├── dot.json
+        ├── dots/
+        └── scripts/
+            ├── setup.sh        <- `polka dot kitty setup`
+            ├── reload.sh       <- `polka dot kitty reload`
+            └── install/        <- a command can be a directory of scripts, e.g. one per
+                ├── pacman.sh      package manager or OS, chosen by a preference or flag
+                └── brew.sh        (like the dotfiles' polka/install/methods/)
+        ```
+        The command name maps to the file or directory, so `dot.json` would only need `scripts` entries to override the convention, e.g. per OS or for an unusual name. This replaces today's `setup.sh` at each dot's root (and `scripts.setup` in `dot.json`), and the dotfiles' `polka/install/` would move to `polka/scripts/install/`.
     - Still to decide:
-      - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
-      - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
-      - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
+        - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
+        - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
+        - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
 - **Copied (not linked) configs, for apps that rewrite their own files.** WeeChat saves its whole config on exit, so in git its tracked files change on every theme switch; btop, fish (`fish_variables`), Karabiner, and most GUI editors behave the same way. For these apps, polka would **copy** the tracked files into place instead of symlinking them, and sync the two sides on request (the chezmoi model):
     - **Declared in the app's own `dot.json`** (decided). The tracked files stay in the app's folder (e.g. `weechat/dots/`); a new section says to copy them, where to, and how to sync. A sketch:
-      ```json
-      "sync": {
-          "src": "dots",
-          "dst": "~/.config/weechat",
-          "exclude": ["sec.conf", "logs/", "weechat.log"],
-          "before_pull": "scripts/save.sh",
-          "after_push": "scripts/reload.sh"
-      }
-      ```
+        ```json
+        "sync": {
+            "src": "dots",
+            "dst": "~/.config/weechat",
+            "exclude": ["sec.conf", "logs/", "weechat.log"],
+            "before_pull": "scripts/save.sh",
+            "after_push": "scripts/reload.sh"
+        }
+        ```
     - **Commands** (sketch): setup copies the tracked files into place on a fresh machine (if a live copy already exists and differs, it shows the difference instead of overwriting). `push` copies the repo's version to the live copy, `pull` copies live changes back for committing, and `diff`/`status` show what differs and which side changed. These could be per-dot commands (`polka dot weechat pull`).
     - **Last-synced copy:** polka keeps a copy of the files as of the last sync in its state folder, so it can tell which side changed. If only one changed, it copies it over.
     - **Hooks:** apps that keep settings in memory need a step around syncing. WeeChat needs `/save` before `pull`, so the file is current, and `/reload` after `push`, so it doesn't overwrite the new file on exit. That's what `before_pull`/`after_push` are for, and they fit the `scripts/` convention above.
     - **Themes stay out of git:** with copies, `/theme apply` only touches the live copy, which ends the WeeChat quirk. But `pull` must then keep the repo's values for theme-controlled settings, or it would capture whatever colors are active. The theme files already list exactly which options those are.
     - **Secrets never sync** (e.g. WeeChat's `sec.conf`).
     - Still to decide:
-      - **Both sides changed:** refuse and show a diff, or attempt a three-way merge (`git merge-file`) using the last-synced copy as the base.
-      - **Scope:** WeeChat first, or WeeChat and btop together (btop has the same rewrite-on-exit behavior).
+        - **Both sides changed:** refuse and show a diff, or attempt a three-way merge (`git merge-file`) using the last-synced copy as the base.
+        - **Scope:** WeeChat first, or WeeChat and btop together (btop has the same rewrite-on-exit behavior).
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
+- Add shell auto-complete.
 
 ### Undecided: launcher settings
 
@@ -335,12 +336,12 @@ Today the launcher entry's word (`theme`) and menu command (`fuzzel --dmenu ...`
 
 - **Set them in polka's config**, e.g. `"launcher": {"word": "theme", "menu": "fuzzel --dmenu ..."}`. `polka theme desktop` would use these values, with `--word`/`--menu` and the Makefile variables still able to override them.
 - **Read the menu command when the menu opens**, instead of writing it into the `.desktop` file:
-  - The entry's run line would become just `polka theme --config <absolute path> menu`. `polka theme menu` would take `--menu`, else the config's value, else the fuzzel default.
-  - The prompt would be built from the word at the same time.
-  - The config path is written in as an absolute path because launchers don't get your shell's environment (e.g. `$XDG_CONFIG_HOME`). The config's `"dotfiles"` would then make `--dotfiles` unnecessary.
+    - The entry's run line would become just `polka theme --config <absolute path> menu`. `polka theme menu` would take `--menu`, else the config's value, else the fuzzel default.
+    - The prompt would be built from the word at the same time.
+    - The config path is written in as an absolute path because launchers don't get your shell's environment (e.g. `$XDG_CONFIG_HOME`). The config's `"dotfiles"` would then make `--dotfiles` unnecessary.
 - **The word itself can't be read when the menu opens.** It's the entry's `Name=`, which the launcher reads from the file, so changing it always means rewriting the file. Options:
-  - The `polka` dot's `setup.sh` runs `polka theme desktop` after linking the config.
-  - Any `polka theme` command checks the entry's name against the config and rewrites it if they differ. This helps less than it sounds: you'd look for the new word in the launcher before running polka again.
+    - The `polka` dot's `setup.sh` runs `polka theme desktop` after linking the config.
+    - Any `polka theme` command checks the entry's name against the config and rewrites it if they differ. This helps less than it sounds: you'd look for the new word in the launcher before running polka again.
 - **Unclear:** whether launcher settings belong in polka's config at all, versus staying install-time options. The trade-off is one place to configure versus one more thing in the config.
 
 ## Development
@@ -354,7 +355,7 @@ make help       # every target
 
 | Package            | What's in it                                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `cmd/polka`        | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command, `version.go` `polka version`.                                             |
+| `cmd/polka`        | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command, `version.go` `polka version`.               |
 | `internal/dot`     | `dot.json` loading/validation (`config.go`), and discovery of every `<dotfiles>/*/dot.json` (`discover.go`).    |
 | `internal/hostdir` | Per-host config lookup, and the use-or-copy prompt (`prompt.go`; the `Prompter` interface keeps it testable).   |
 | `internal/theme`   | Turns a dot plus a theme into a plan of actions (`theme.go`), and runs a switch across every dot (`switch.go`). |
