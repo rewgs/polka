@@ -25,8 +25,12 @@ type Switcher struct {
 	// has been saved. Nil means never ask: the host layer is skipped instead.
 	Prompter hostdir.Prompter
 
-	// Fallbacks maps a theme to the theme to use for Dots that don't have it (from
-	// polka.json). Chains are followed; they must not loop.
+	// Available are the themes on offer, in order (from polka's config). It's the order
+	// toggle and the menu use.
+	Available []string
+
+	// Fallbacks maps a theme to the theme to use for Dots that don't have it (from polka's
+	// config). Chains are followed; they must not loop.
 	Fallbacks map[string]string
 
 	// Only limits the switch to these Dots (by name or directory name). Empty means all.
@@ -56,34 +60,15 @@ func (s Support) String() string {
 	return s.Dot
 }
 
-// Themes returns every theme that applies to at least one Dot (themes Dots have, in the order
-// first seen, then themes only reachable through a fallback), and for each, the Dots it
-// applies to.
+// Themes returns the available themes, in order, and for each, the Dots it applies to (directly
+// or through a fallback). A theme that applies to no Dot is still returned, with no Dots.
 func (s *Switcher) Themes() ([]string, map[string][]Support, error) {
 	dots, err := s.dots()
 	if err != nil {
 		return nil, nil, err
 	}
-	var names []string
-	for _, d := range dots {
-		for _, name := range d.Config.Theme.Themes {
-			if !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-		}
-	}
-	var extra []string
-	for name := range s.Fallbacks {
-		if !slices.Contains(names, name) {
-			extra = append(extra, name)
-		}
-	}
-	slices.Sort(extra)
-	names = append(names, extra...)
-
 	support := map[string][]Support{}
-	var applicable []string
-	for _, name := range names {
+	for _, name := range s.Available {
 		for _, d := range dots {
 			if resolved := s.resolve(d, name); resolved != "" {
 				via := ""
@@ -93,37 +78,15 @@ func (s *Switcher) Themes() ([]string, map[string][]Support, error) {
 				support[name] = append(support[name], Support{Dot: d.Config.Name, Via: via})
 			}
 		}
-		if len(support[name]) > 0 {
-			applicable = append(applicable, name)
-		}
 	}
-	return applicable, support, nil
-}
-
-// ToggleOrder returns the themes `toggle` cycles through: every theme in names except those
-// that are another theme's fallback, since those are stand-ins (often for a few Dots only)
-// rather than themes of their own.
-func (s *Switcher) ToggleOrder(names []string) []string {
-	var order []string
-	for _, name := range names {
-		isFallback := false
-		for _, fallback := range s.Fallbacks {
-			if fallback == name {
-				isFallback = true
-			}
-		}
-		if !isFallback {
-			order = append(order, name)
-		}
-	}
-	return order
+	return s.Available, support, nil
 }
 
 // resolve returns the theme d uses for theme: theme itself if d has it, else the first theme
 // along theme's fallback chain that d has, else "".
 func (s *Switcher) resolve(d dot.Loaded, theme string) string {
 	for range len(s.Fallbacks) + 1 { // bounded, in case of a loop
-		if slices.Contains(d.Config.Theme.Themes, theme) {
+		if Has(d, theme) {
 			return theme
 		}
 		next, ok := s.Fallbacks[theme]

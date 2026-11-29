@@ -98,10 +98,10 @@ const (
 //
 // Paths are relative to the Dot's root (except target, which may also start with "~/" or be
 // absolute) and may contain the placeholders {theme} and {host}.
+//
+// Which themes exist is configured once, in polka's own config (see internal/polka). A Dot has a
+// theme when its base layer file for that theme exists.
 type Theme struct {
-	// Themes lists the themes the Dot has files for.
-	Themes []string `json:"themes"`
-
 	Strategy Strategy `json:"strategy"`
 
 	Layers Layers `json:"layers"`
@@ -115,7 +115,7 @@ type Theme struct {
 }
 
 // Layers are the theme's files, applied in order: Base, then Common, then Host. Only Base is
-// required, and only Base's file must exist when a theme is applied.
+// required. The Dot has a theme if Base's file for it exists; Common and Host are optional.
 type Layers struct {
 	// Base is the theme itself.
 	Base string `json:"base"`
@@ -147,20 +147,17 @@ func (l Layers) All() []Layer {
 // Validate reports every problem with the Theme at once.
 func (t *Theme) Validate() error {
 	var errs []error
-	if len(t.Themes) == 0 {
-		errs = append(errs, errors.New("theme.themes: must list at least one theme"))
-	}
-	for _, name := range t.Themes {
-		if name == "" || strings.ContainsAny(name, `/\`) {
-			errs = append(errs, fmt.Errorf("theme.themes: invalid theme name %q", name))
-		}
-	}
 	if !slices.Contains([]Strategy{StrategyLink, StrategyConcat, StrategyCopy}, t.Strategy) {
 		errs = append(errs, fmt.Errorf("theme.strategy: must be %q, %q, or %q, not %q",
 			StrategyLink, StrategyConcat, StrategyCopy, t.Strategy))
 	}
 	if t.Layers.Base == "" {
 		errs = append(errs, errors.New("theme.layers.base: required"))
+	}
+	if strings.Contains(t.Layers.Base, "{host}") {
+		// Whether a dot has a theme is decided by its base file existing, which mustn't depend
+		// on the host. Host-specific changes belong in the host layer.
+		errs = append(errs, errors.New("theme.layers.base: mustn't contain {host}"))
 	}
 	if t.Target == "" {
 		errs = append(errs, errors.New("theme.target: required"))

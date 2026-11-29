@@ -57,7 +57,6 @@ func (f *fixture) addTerm(reload string) {
 		"name": "term",
 		"hosts": "dots",
 		"theme": {
-			"themes": ["onedark", "gruvbox"],
 			"strategy": "link",
 			"layers": {
 				"base": "dots/common/themes/{theme}.conf",
@@ -80,7 +79,6 @@ func (f *fixture) addTerm(reload string) {
 func (f *fixture) addMonitor() {
 	f.write("monitor/dot.json", `{
 		"theme": {
-			"themes": ["onedark"],
 			"strategy": "concat",
 			"layers": {
 				"base": "themes/{theme}.theme",
@@ -203,8 +201,7 @@ func TestApplyConcatReplacesSymlinkWithoutWritingThrough(t *testing.T) {
 
 func TestApplyCopy(t *testing.T) {
 	f := newFixture(t)
-	f.write("chat/dot.json", `{"theme": {
-		"themes": ["onedark"], "strategy": "copy",
+	f.write("chat/dot.json", `{"theme": { "strategy": "copy",
 		"layers": {"base": "{theme}.toml", "common": "overrides/{theme}.toml", "host": "overrides/{host}/{theme}.toml"},
 		"target": "current.toml"
 	}}`)
@@ -283,19 +280,24 @@ func TestApplySkipsUnsupportedAndUninstalled(t *testing.T) {
 	}
 }
 
-func TestApplyMissingBaseFailsThatDotOnly(t *testing.T) {
+// A dot has a theme when its base file exists; without one, the dot is left alone.
+func TestApplyWithoutBaseFileSkipsThatDot(t *testing.T) {
 	f := newFixture(t)
 	f.addTerm("")
 	f.addMonitor()
 	os.Remove(filepath.Join(f.dotfiles, "monitor", "themes", "onedark.theme"))
 	s, out := f.switcher("rewgs-a")
 
-	err := s.Apply("onedark")
-	if err == nil || !strings.Contains(err.Error(), "base layer") {
-		t.Fatalf("err = %v", err)
+	if err := s.Apply("onedark"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "term: applied") {
-		t.Errorf("other dots weren't applied:\n%s", out)
+	for _, want := range []string{"monitor: skipped (no onedark theme)", "term: applied"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(f.dotfiles, "monitor", "themes", "current.theme")); err == nil {
+		t.Error("monitor was changed")
 	}
 }
 
@@ -438,15 +440,19 @@ func TestThemes(t *testing.T) {
 	f.addTerm("")
 	f.addMonitor()
 	s, _ := f.switcher("rewgs-a")
+	s.Available = []string{"onedark", "gruvbox", "solarized"}
 	names, byTheme, err := s.Themes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(names, ",") != "onedark,gruvbox" {
-		t.Errorf("names = %v", names)
+	if strings.Join(names, ",") != "onedark,gruvbox,solarized" {
+		t.Errorf("names = %v, want the configured order", names)
 	}
 	if supportString(byTheme["onedark"]) != "monitor,term" || supportString(byTheme["gruvbox"]) != "term" {
 		t.Errorf("byTheme = %v", byTheme)
+	}
+	if len(byTheme["solarized"]) != 0 {
+		t.Errorf("solarized applies to %v; no dot has it", byTheme["solarized"])
 	}
 }
 
@@ -460,8 +466,7 @@ func supportString(s []Support) string {
 
 // addGruvboxMaterialTool adds a dot "editor" that has gruvbox-material but not gruvbox.
 func (f *fixture) addGruvboxMaterialTool() {
-	f.write("editor/dot.json", `{"theme": {
-		"themes": ["onedark", "gruvbox-material"], "strategy": "concat",
+	f.write("editor/dot.json", `{"theme": { "strategy": "concat",
 		"layers": {"base": "{theme}.lua"}, "target": "current.lua"
 	}}`)
 	f.write("editor/onedark.lua", "onedark\n")
@@ -474,6 +479,7 @@ func TestFallback(t *testing.T) {
 	f.addMonitor()             // has neither
 	f.addGruvboxMaterialTool() // has gruvbox-material
 	s, out := f.switcher("rewgs-a")
+	s.Available = []string{"onedark", "gruvbox-material"}
 	s.Fallbacks = map[string]string{"gruvbox-material": "gruvbox"}
 
 	if err := s.Apply("gruvbox-material"); err != nil {
@@ -502,14 +508,11 @@ func TestFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(names, ",") != "onedark,gruvbox-material,gruvbox" {
-		t.Errorf("names = %v", names)
+	if strings.Join(names, ",") != "onedark,gruvbox-material" {
+		t.Errorf("names = %v, want only the configured themes (not the fallback)", names)
 	}
 	if got := supportString(support["gruvbox-material"]); got != "editor,term via gruvbox" {
 		t.Errorf("gruvbox-material support = %q", got)
-	}
-	if got := strings.Join(s.ToggleOrder(names), ","); got != "onedark,gruvbox-material" {
-		t.Errorf("toggle order = %q, want fallback-only themes skipped", got)
 	}
 }
 
@@ -518,6 +521,7 @@ func TestFallbackChain(t *testing.T) {
 	f.addTerm("")
 	s, out := f.switcher("rewgs-a")
 	// Only reachable through a two-step chain; no dot has "gruvbox-material-soft" itself.
+	s.Available = []string{"gruvbox-material-soft"}
 	s.Fallbacks = map[string]string{"gruvbox-material-soft": "gruvbox-material", "gruvbox-material": "gruvbox"}
 
 	names, _, err := s.Themes()

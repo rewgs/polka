@@ -5,7 +5,6 @@
         "setup": "setup.sh"
     },
     "theme": {
-        "themes": ["onedark", "gruvbox-material"],
         "strategy": "concat",
         "layers": {
             "base": "dots/themes/{theme}.theme",

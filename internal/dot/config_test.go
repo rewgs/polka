@@ -129,12 +129,10 @@ func TestLoadConfigInvalid(t *testing.T) {
 		{
 			"every theme problem reported at once",
 			`{"theme": {
-				"themes": [],
 				"strategy": "symlink",
 				"layers": {"common": "/abs/{theme}.conf", "host": "dots/{host}/x.conf"}
 			}}`,
 			[]string{
-				"theme.themes: must list at least one theme",
 				`theme.strategy: must be "link", "concat", or "copy", not "symlink"`,
 				"theme.layers.base: required",
 				"theme.target: required",
@@ -143,9 +141,9 @@ func TestLoadConfigInvalid(t *testing.T) {
 			},
 		},
 		{
-			"theme name with a slash",
-			`{"theme": {"themes": ["a/b"], "strategy": "link", "layers": {"base": "{theme}"}, "target": "t"}}`,
-			[]string{`invalid theme name "a/b"`},
+			"base layer depends on the host",
+			`{"theme": {"strategy": "link", "layers": {"base": "dots/{host}/{theme}.conf"}, "target": "t"}}`,
+			[]string{"theme.layers.base: mustn't contain {host}"},
 		},
 	}
 	for _, tt := range tests {

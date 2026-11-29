@@ -100,26 +100,29 @@ func main() {
 // func getConfigData() (*polka.ConfigData, error) {
 // }
 
-// dotfilesDir returns the dotfiles directory: flag if set, else $DOTFILES, else ~/dotfiles,
-// else the current directory if it's named "dotfiles".
-func dotfilesDir(flag string) (string, error) {
-	candidates := []string{flag, os.Getenv("DOTFILES")}
+// dotfilesDir returns the dotfiles directory: flag if set, else $DOTFILES, else configured (from
+// polka's config), else ~/dotfiles, else the current directory if it's named "dotfiles".
+func dotfilesDir(flag, configured string) (string, error) {
+	if flag != "" {
+		if info, err := os.Stat(flag); err != nil || !info.IsDir() {
+			return "", fmt.Errorf("--dotfiles %s: not a directory", flag)
+		}
+		return flag, nil
+	}
+	candidates := []string{os.Getenv("DOTFILES"), configured}
 	if home, err := os.UserHomeDir(); err == nil {
 		candidates = append(candidates, filepath.Join(home, "dotfiles"))
 	}
 	if cwd, err := os.Getwd(); err == nil && filepath.Base(cwd) == "dotfiles" {
 		candidates = append(candidates, cwd)
 	}
-	for i, dir := range candidates {
+	for _, dir := range candidates {
 		if dir == "" {
 			continue
 		}
 		if info, err := os.Stat(dir); err == nil && info.IsDir() {
 			return dir, nil
 		}
-		if i == 0 {
-			return "", fmt.Errorf("--dotfiles %s: not a directory", dir)
-		}
 	}
-	return "", errors.New("can't find dotfiles directory: set $DOTFILES or use --dotfiles")
+	return "", errors.New("can't find dotfiles directory: set $DOTFILES, \"dotfiles\" in polka's config, or use --dotfiles")
 }

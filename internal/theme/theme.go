@@ -20,7 +20,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/rewgs/polka/internal/dot"
@@ -72,9 +71,9 @@ func NewPlan(d dot.Loaded, ctx Context) (*Plan, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%s: %w: dot isn't themable", d.Config.Name, ErrUnsupported)
 	}
-	if !slices.Contains(t.Themes, ctx.Theme) {
-		return nil, fmt.Errorf("%s: %w: no %q theme (has %s)", d.Config.Name, ErrUnsupported,
-			ctx.Theme, strings.Join(t.Themes, ", "))
+	if !Has(d, ctx.Theme) {
+		return nil, fmt.Errorf("%s: %w: no %q theme (no %s)", d.Config.Name, ErrUnsupported,
+			ctx.Theme, BasePath(d, ctx.Theme))
 	}
 
 	layers, err := resolveLayers(d, ctx)
@@ -175,6 +174,20 @@ func resolveLayers(d dot.Loaded, ctx Context) ([]Layer, error) {
 		layers = append(layers, Layer{Name: l.Name, Path: path, Exists: exists})
 	}
 	return layers, nil
+}
+
+// BasePath returns the path of d's base layer file for theme.
+func BasePath(d dot.Loaded, theme string) string {
+	return filepath.Join(d.Root, expand(d.Config.Theme.Layers.Base, Context{Theme: theme}))
+}
+
+// Has reports whether d has theme: whether its base layer file for it exists.
+func Has(d dot.Loaded, theme string) bool {
+	if d.Config.Theme == nil {
+		return false
+	}
+	info, err := os.Stat(BasePath(d, theme))
+	return err == nil && !info.IsDir()
 }
 
 func patternFor(l dot.Layers, name string) string {

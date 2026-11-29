@@ -10,7 +10,6 @@
         }
     },
     "theme": {
-        "themes": ["onedark", "gruvbox-material"],
         "strategy": "link",
         "layers": {
             "base": "dots/lua/themes/{theme}.lua",

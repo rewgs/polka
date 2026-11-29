@@ -43,8 +43,12 @@ func themeCommand() *cli.Command {
 			"reload the application. With no subcommand, prints the current theme.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
+				Name:  "config",
+				Usage: "polka's config file (default: ~/.config/polka/config.json)",
+			},
+			&cli.StringFlag{
 				Name:  "dotfiles",
-				Usage: "dotfiles directory (default: $DOTFILES, else ~/dotfiles)",
+				Usage: "dotfiles directory (default: $DOTFILES, else the config's \"dotfiles\", else ~/dotfiles)",
 			},
 			&cli.StringFlag{
 				Name:  "host",
@@ -120,7 +124,7 @@ func themeCommand() *cli.Command {
 			},
 			{
 				Name:  "toggle",
-				Usage: "apply the next theme (in `polka theme list` order, skipping themes that are only fallbacks)",
+				Usage: "apply the next theme (in the order polka's config lists them)",
 				Flags: applyFlags(),
 				Action: func(ctx context.Context, c *cli.Command) error {
 					s, err := newSwitcher(c)
@@ -131,7 +135,7 @@ func themeCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					names := s.ToggleOrder(all)
+					names := all
 					if len(names) == 0 {
 						return errors.New("no themes available")
 					}
@@ -283,7 +287,7 @@ func runMenu(c *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	names := s.ToggleOrder(all)
+	names := all
 
 	choice, err := theme.RunMenu(c.String("menu"), theme.MenuItems(names, current))
 	if err != nil {
@@ -304,8 +308,34 @@ func runMenu(c *cli.Command) error {
 	}
 }
 
+// loadConfig loads polka's config: --config, else ~/.config/polka/config.json.
+func loadConfig(c *cli.Command) (*polka.Config, error) {
+	path := c.String("config")
+	if path == "" {
+		var err error
+		if path, err = polka.DefaultConfigPath(); err != nil {
+			return nil, err
+		}
+	}
+	config, err := polka.NewConfig(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("no polka config at %s: list your themes there (see polka's README)", path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(config.Themes()) == 0 {
+		return nil, fmt.Errorf("%s: no themes listed under \"themes\"", path)
+	}
+	return config, nil
+}
+
 func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
-	dotfiles, err := dotfilesDir(c.String("dotfiles"))
+	config, err := loadConfig(c)
+	if err != nil {
+		return nil, err
+	}
+	dotfiles, err := dotfilesDir(c.String("dotfiles"), config.Dotfiles())
 	if err != nil {
 		return nil, err
 	}
@@ -324,21 +354,10 @@ func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
 		return nil, err
 	}
 
-	fallbacks := map[string]string{}
-	configPath := filepath.Join(dotfiles, "polka.json")
-	if _, err := os.Stat(configPath); err == nil {
-		config, err := polka.NewConfig(configPath)
-		if err != nil {
-			return nil, err
-		}
-		if fallbacks, err = config.Fallbacks(); err != nil {
-			return nil, err
-		}
-	}
-
 	s := &theme.Switcher{
 		DotfilesDir: dotfiles,
-		Fallbacks:   fallbacks,
+		Available:   config.Themes(),
+		Fallbacks:   config.Fallbacks(),
 		StateDir:    stateDir,
 		Hostname:    hostname,
 		Home:        home,

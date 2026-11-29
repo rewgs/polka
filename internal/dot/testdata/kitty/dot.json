@@ -5,7 +5,6 @@
         "setup": "setup.sh"
     },
     "theme": {
-        "themes": ["onedark", "gruvbox-material"],
         "strategy": "link",
         "layers": {
             "base": "dots/common/themes/{theme}.conf",
