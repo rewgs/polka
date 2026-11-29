@@ -1,0 +1,23 @@
+{
+    "name": "neovim",
+    "exe": "nvim",
+    "hosts": "dots/lua/machines",
+    "scripts": {
+        "setup": {
+            "darwin": "setup.sh",
+            "linux": "setup.sh",
+            "windows": "setup.ps1"
+        }
+    },
+    "theme": {
+        "themes": ["onedark", "gruvbox-material"],
+        "strategy": "link",
+        "layers": {
+            "base": "dots/lua/themes/{theme}.lua",
+            "common": "dots/lua/themes/overrides/{theme}.lua",
+            "host": "dots/lua/machines/{host}/themes/overrides/{theme}.lua"
+        },
+        "target": "~/.local/state/polka/theme/nvim",
+        "reload": "for s in \"${XDG_RUNTIME_DIR:-/nonexistent}\"/nvim.*.0 \"${TMPDIR:-/tmp}\"/nvim.\"$USER\"/*/nvim.*.0; do [ -S \"$s\" ] && nvim --server \"$s\" --remote-expr 'luaeval(\"require([[core.theme]]).apply()\")' >/dev/null; done; true"
+    }
+}

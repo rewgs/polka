@@ -1,7 +1,6 @@
 package dot
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -80,18 +79,9 @@ func (d *Dot) Setup() error {
 	return nil
 }
 
-func (d *Dot) GetConfigData() (*configData, error) {
-	data, err := os.ReadFile(d.ConfigFile)
-	if err != nil {
-		return nil, err
-	}
-
-	var configData configData
-	if err := json.Unmarshal(data, &configData); err != nil {
-		return nil, err
-	}
-
-	return &configData, nil
+// Config loads and validates the Dot's dot.json file.
+func (d *Dot) Config() (*Config, error) {
+	return LoadConfig(d.ConfigFile)
 }
 
 // TODO:

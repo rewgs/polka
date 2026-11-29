@@ -1,0 +1,18 @@
+{
+    "name": "btop",
+    "hosts": "dots",
+    "scripts": {
+        "setup": "setup.sh"
+    },
+    "theme": {
+        "themes": ["onedark", "gruvbox-material"],
+        "strategy": "concat",
+        "layers": {
+            "base": "dots/themes/{theme}.theme",
+            "common": "dots/themes/overrides/{theme}.theme",
+            "host": "dots/{host}/themes/overrides/{theme}.theme"
+        },
+        "target": "dots/themes/current.theme",
+        "reload": "pkill -USR2 -x btop; true"
+    }
+}

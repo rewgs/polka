@@ -1,0 +1,17 @@
+{
+    "name": "weechat",
+    "scripts": {
+        "setup": "setup.py"
+    },
+    "theme": {
+        "themes": ["onedark", "gruvbox-material"],
+        "strategy": "concat",
+        "layers": {
+            "base": "dots/themes/{theme}.theme",
+            "common": "dots/themes/overrides/common/{theme}.theme",
+            "host": "dots/themes/overrides/{host}/{theme}.theme"
+        },
+        "target": "dots/themes/current.theme",
+        "reload": "./theme-apply.sh current"
+    }
+}
