@@ -320,3 +320,7 @@ make help       # every target
 | `internal/state`   | Per-machine state, plus atomic file and symlink writes.                                                         |
 | `internal/polka`   | Polka's own config (themes and fallbacks, presets).                                                             |
 | `internal/utils`   | Small filesystem helpers.                                                                                       |
+
+## License
+
+Licensed under the [Apache License, Version 2.0](./LICENSE). If you redistribute polka, modified or not, include the [`NOTICE`](./NOTICE) file's attribution along with it, as the license requires.
