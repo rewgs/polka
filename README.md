@@ -285,6 +285,11 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 - **`polka setup`:** run each app's setup from `dot.json`, choosing the script by OS. Then absorb the per-host logic every `setup.sh` re-implements: find `dots/<host>`, or ask whether to use or copy another host's config. That part is already written (`internal/hostdir`) and used by `polka theme`. The goal is setup scripts with no host-selection code at all, and eventually none for the simple "symlink `dots/<host>` to `~/.config/<app>`" case.
 - **Presets:** `polka setup --preset <name>` sets up a named group of apps from polka's config, filtered by platform. With no preset, a preset named `default` is used if there is one; otherwise every app with a `dot.json`.
 - **`polka dot new`:** scaffold a new app directory (`dots/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
+- **`polka dot <command>`:** commands that act on one app (one dot), e.g.:
+    - `setup`: run the app's setup script for this OS (`scripts.setup` in its `dot.json`).
+    - `install`: install the app itself, e.g. through a package manager (would need a new `dot.json` field, e.g. per-OS or per-package-manager install commands).
+    - `reload`: make the running app reload its config (its `theme.reload` today; maybe a general `scripts.reload`).
+    - Alongside the existing (unimplemented) `new`. Still to decide: the argument order (`polka dot setup kitty` vs. `polka dot kitty setup`), and whether `dot.json` gets free-form named scripts (like `package.json`'s `scripts`) that `polka dot <app> <script>` can run.
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 
