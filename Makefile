@@ -25,7 +25,7 @@ help: ## Show this help.
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 build: ## Build bin/polka.
-	$(GO) build -o $(BUILD) ./cmd
+	$(GO) build -o $(BUILD) ./cmd/polka
 
 install: build ## Install to ~/.local/bin, plus a launcher entry (see the variables at the top).
 	mkdir -p $(BINDIR)

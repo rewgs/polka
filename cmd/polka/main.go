@@ -58,6 +58,7 @@ func main() {
 				},
 			},
 			themeCommand(),
+			versionCommand(),
 			{
 				Name:  "setup",
 				Usage: "setup your dotfiles",

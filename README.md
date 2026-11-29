@@ -70,7 +70,9 @@ On Linux, `make install` also adds an app launcher entry, so you can switch them
 | `APPS_DIR` | `$XDG_DATA_HOME/applications`, else `~/.local/share/applications` | Where the entry goes. |
 | `DESKTOP` | `1` | `DESKTOP=0` skips it. |
 
-`make uninstall` removes the binary and the entry. (Plain `go install ./cmd` works too, but names the binary `cmd`.)
+`make uninstall` removes the binary and the entry. Without a checkout: `go install github.com/rewgs/polka/cmd/polka@latest` (or `@<commit>`), then `polka theme desktop` for the launcher entry.
+
+`polka version` prints the commit polka was built from (`--commit` for just the hash).
 
 Polka reads its own config from `~/.config/polka/config.json` (see [Polka's config](#polkas-config)); `polka theme` needs at least the list of themes there. It finds your dotfiles from, in order: `--dotfiles <dir>`, `$DOTFILES`, the config's `dotfiles`, `~/dotfiles`, or the current directory if it's named `dotfiles`.
 
@@ -311,7 +313,7 @@ make help       # every target
 
 | Package            | What's in it                                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `cmd`              | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command.                                             |
+| `cmd/polka`        | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command, `version.go` `polka version`.                                             |
 | `internal/dot`     | `dot.json` loading/validation (`config.go`), and discovery of every `<dotfiles>/*/dot.json` (`discover.go`).    |
 | `internal/hostdir` | Per-host config lookup, and the use-or-copy prompt (`prompt.go`; the `Prompter` interface keeps it testable).   |
 | `internal/theme`   | Turns a dot plus a theme into a plan of actions (`theme.go`), and runs a switch across every dot (`switch.go`). |
