@@ -286,10 +286,27 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 - **Presets:** `polka setup --preset <name>` sets up a named group of apps from polka's config, filtered by platform. With no preset, a preset named `default` is used if there is one; otherwise every app with a `dot.json`.
 - **`polka dot new`:** scaffold a new app directory (`dots/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
 - **`polka dot <command>`:** commands that act on one app (one dot), e.g.:
-    - `setup`: run the app's setup script for this OS (`scripts.setup` in its `dot.json`).
-    - `install`: install the app itself, e.g. through a package manager (would need a new `dot.json` field, e.g. per-OS or per-package-manager install commands).
-    - `reload`: make the running app reload its config (its `theme.reload` today; maybe a general `scripts.reload`).
-    - Alongside the existing (unimplemented) `new`. Still to decide: the argument order (`polka dot setup kitty` vs. `polka dot kitty setup`), and whether `dot.json` gets free-form named scripts (like `package.json`'s `scripts`) that `polka dot <app> <script>` can run.
+    - `setup`: set the app up (link its config, etc.).
+    - `install`: install the app itself, e.g. through a package manager.
+    - `reload`: make the running app reload its config (`theme.reload` today).
+    - Alongside the existing (unimplemented) `new`.
+    - **Scripts live in a `scripts/` directory in each dot**, named after the command they implement:
+      ```
+      kitty/
+      ├── dot.json
+      ├── dots/
+      └── scripts/
+          ├── setup.sh        <- `polka dot kitty setup`
+          ├── reload.sh       <- `polka dot kitty reload`
+          └── install/        <- a command can be a directory of scripts, e.g. one per
+              ├── pacman.sh      package manager or OS, chosen by a preference or flag
+              └── brew.sh        (like the dotfiles' polka/install/methods/)
+      ```
+      The command name maps to the file or directory, so `dot.json` would only need `scripts` entries to override the convention, e.g. per OS or for an unusual name. This replaces today's `setup.sh` at each dot's root (and `scripts.setup` in `dot.json`), and the dotfiles' `polka/install/` would move to `polka/scripts/install/`.
+    - Still to decide:
+      - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
+      - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
+      - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 
