@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	// "errors"
+	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -56,6 +57,7 @@ func main() {
 					},
 				},
 			},
+			themeCommand(),
 			{
 				Name:  "setup",
 				Usage: "setup your dotfiles",
@@ -70,7 +72,7 @@ func main() {
 			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
-			// dotfilesDir := getDotfilesDir()
+			// dotfilesDir, err := dotfilesDir("")
 
 			// config, err := polka.NewConfig(path)
 			// if err != nil {
@@ -98,17 +100,26 @@ func main() {
 // func getConfigData() (*polka.ConfigData, error) {
 // }
 
-func getDotfilesDir() string {
-	dotfilesDir, exists := os.LookupEnv("DOTFILES")
-	if !exists {
-		dir, err := os.Getwd()
-		if err != nil {
-			log.Fatal(err)
+// dotfilesDir returns the dotfiles directory: flag if set, else $DOTFILES, else ~/dotfiles,
+// else the current directory if it's named "dotfiles".
+func dotfilesDir(flag string) (string, error) {
+	candidates := []string{flag, os.Getenv("DOTFILES")}
+	if home, err := os.UserHomeDir(); err == nil {
+		candidates = append(candidates, filepath.Join(home, "dotfiles"))
+	}
+	if cwd, err := os.Getwd(); err == nil && filepath.Base(cwd) == "dotfiles" {
+		candidates = append(candidates, cwd)
+	}
+	for i, dir := range candidates {
+		if dir == "" {
+			continue
 		}
-
-		if filepath.Base(dir) == "dotfiles" {
-			return dir
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir, nil
+		}
+		if i == 0 {
+			return "", fmt.Errorf("--dotfiles %s: not a directory", dir)
 		}
 	}
-	return dotfilesDir
+	return "", errors.New("can't find dotfiles directory: set $DOTFILES or use --dotfiles")
 }
