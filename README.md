@@ -307,6 +307,25 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
       - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
       - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
       - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
+- **Copied (not linked) configs, for apps that rewrite their own files.** WeeChat saves its whole config on exit, so in git its tracked files change on every theme switch; btop, fish (`fish_variables`), Karabiner, and most GUI editors behave the same way. For these apps, polka would **copy** the tracked files into place instead of symlinking them, and sync the two sides on request (the chezmoi model):
+    - **Declared in the app's own `dot.json`** (decided). The tracked files stay in the app's folder (e.g. `weechat/dots/`); a new section says to copy them, where to, and how to sync. A sketch:
+      ```json
+      "sync": {
+          "src": "dots",
+          "dst": "~/.config/weechat",
+          "exclude": ["sec.conf", "logs/", "weechat.log"],
+          "before_pull": "scripts/save.sh",
+          "after_push": "scripts/reload.sh"
+      }
+      ```
+    - **Commands** (sketch): setup copies the tracked files into place on a fresh machine (if a live copy already exists and differs, it shows the difference instead of overwriting). `push` copies the repo's version to the live copy, `pull` copies live changes back for committing, and `diff`/`status` show what differs and which side changed. These could be per-dot commands (`polka dot weechat pull`).
+    - **Last-synced copy:** polka keeps a copy of the files as of the last sync in its state folder, so it can tell which side changed. If only one changed, it copies it over.
+    - **Hooks:** apps that keep settings in memory need a step around syncing. WeeChat needs `/save` before `pull`, so the file is current, and `/reload` after `push`, so it doesn't overwrite the new file on exit. That's what `before_pull`/`after_push` are for, and they fit the `scripts/` convention above.
+    - **Themes stay out of git:** with copies, `/theme apply` only touches the live copy, which ends the WeeChat quirk. But `pull` must then keep the repo's values for theme-controlled settings, or it would capture whatever colors are active. The theme files already list exactly which options those are.
+    - **Secrets never sync** (e.g. WeeChat's `sec.conf`).
+    - Still to decide:
+      - **Both sides changed:** refuse and show a diff, or attempt a three-way merge (`git merge-file`) using the last-synced copy as the base.
+      - **Scope:** WeeChat first, or WeeChat and btop together (btop has the same rewrite-on-exit behavior).
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 
