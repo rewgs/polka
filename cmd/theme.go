@@ -139,8 +139,7 @@ func themeCommand() *cli.Command {
 					if err != nil {
 						return err
 					}
-					next := names[(slices.Index(names, current)+1)%len(names)]
-					return s.Apply(next)
+					return s.Apply(nextTheme(names, current))
 				},
 			},
 			{
@@ -162,7 +161,146 @@ func themeCommand() *cli.Command {
 					return s.Apply(current)
 				},
 			},
+			{
+				Name:  "menu",
+				Usage: "pick a theme from a menu (fuzzel, rofi, ...) and apply it",
+				Description: "Shows the themes (and \"toggle\") in a dmenu-style menu: a command that reads items on\n" +
+					"stdin and prints the chosen one. Dismissing the menu does nothing. Errors are shown with\n" +
+					"notify-send when available, since this usually runs from a launcher with no terminal.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "menu",
+						Value: theme.DefaultMenuCommand,
+						Usage: "the dmenu-style command to show the menu with (run with sh)",
+					},
+				},
+				Action: func(ctx context.Context, c *cli.Command) error {
+					err := runMenu(c)
+					if err != nil {
+						theme.Notify("polka theme", err.Error())
+					}
+					return err
+				},
+			},
+			{
+				Name:  "desktop",
+				Usage: "write an app launcher entry (.desktop file) that opens `polka theme menu`",
+				Description: "Writes one entry, named <word> (default \"theme\"): type it in a launcher like fuzzel,\n" +
+					"press enter, and pick a theme from the menu. Themes are read when the menu opens, so\n" +
+					"there's nothing to re-run after adding one. `make install` runs this.",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "word",
+						Value: "theme",
+						Usage: "the entry's name: what you type in the launcher",
+					},
+					&cli.StringFlag{
+						Name:  "menu",
+						Value: theme.DefaultMenuCommand,
+						Usage: "the dmenu-style command the entry's menu uses",
+					},
+					&cli.StringFlag{
+						Name:  "dir",
+						Usage: "where to write the entry (default: $XDG_DATA_HOME/applications, else ~/.local/share/applications)",
+					},
+					&cli.BoolFlag{
+						Name:  "remove",
+						Usage: "remove polka's entries instead of writing one",
+					},
+					&cli.BoolFlag{
+						Name:    "dry-run",
+						Aliases: []string{"n"},
+						Usage:   "print the entry instead of writing it",
+					},
+				},
+				Action: func(ctx context.Context, c *cli.Command) error {
+					s, err := newSwitcher(c)
+					if err != nil {
+						return err
+					}
+					dir := c.String("dir")
+					if dir == "" {
+						dir = theme.DefaultDesktopDir(s.Home)
+					}
+					if c.Bool("remove") {
+						if c.Bool("dry-run") {
+							fmt.Fprintf(s.Out, "would remove polka's entries from %s\n", dir)
+							return nil
+						}
+						return theme.RemoveDesktopEntries(dir)
+					}
+
+					exe, err := os.Executable()
+					if err != nil {
+						return err
+					}
+					if exe, err = filepath.Abs(exe); err != nil {
+						return err
+					}
+					dotfiles, err := filepath.Abs(s.DotfilesDir)
+					if err != nil {
+						return err
+					}
+					entry := theme.NewDesktopEntry(theme.DesktopOptions{
+						Word:        c.String("word"),
+						Exe:         exe,
+						DotfilesDir: dotfiles,
+						Menu:        c.String("menu"),
+					})
+
+					if c.Bool("dry-run") {
+						fmt.Fprintf(s.Out, "# %s\n%s", filepath.Join(dir, entry.File), entry.Contents)
+						return nil
+					}
+					written, err := theme.WriteDesktopEntries(dir, []theme.DesktopEntry{entry})
+					for _, path := range written {
+						fmt.Fprintf(s.Out, "wrote %s\n", path)
+					}
+					return err
+				},
+			},
 		},
+	}
+}
+
+// nextTheme returns the theme after current in names, wrapping around (the first one if
+// current isn't in names). names must not be empty.
+func nextTheme(names []string, current string) string {
+	return names[(slices.Index(names, current)+1)%len(names)]
+}
+
+// runMenu shows the theme menu and applies the choice.
+func runMenu(c *cli.Command) error {
+	s, err := newSwitcher(c)
+	if err != nil {
+		return err
+	}
+	all, _, err := s.Themes()
+	if err != nil {
+		return err
+	}
+	current, err := state.CurrentTheme(s.StateDir)
+	if err != nil {
+		return err
+	}
+	names := s.ToggleOrder(all)
+
+	choice, err := theme.RunMenu(c.String("menu"), theme.MenuItems(names, current))
+	if err != nil {
+		return fmt.Errorf("menu: %w", err)
+	}
+	switch name := theme.ParseChoice(choice); {
+	case name == "":
+		return nil // dismissed
+	case name == theme.ToggleItem:
+		if len(names) == 0 {
+			return errors.New("no themes available")
+		}
+		return s.Apply(nextTheme(names, current))
+	case slices.Contains(all, name):
+		return s.Apply(name)
+	default:
+		return fmt.Errorf("unknown theme %q", name)
 	}
 }
 

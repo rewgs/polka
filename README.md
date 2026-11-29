@@ -57,10 +57,20 @@ Requires Go 1.27+.
 ```sh
 git clone git@github.com:rewgs/polka.git
 cd polka
-go build -o ~/.local/bin/polka ./cmd
+make install                # builds bin/polka, installs it to ~/.local/bin
+make install PREFIX=/usr/local   # or somewhere else
 ```
 
-(`go install ./cmd` works too, but names the binary `cmd`.)
+On Linux, `make install` also adds an app launcher entry, so you can switch themes from fuzzel, rofi, or any launcher that reads `.desktop` files. Type `theme`, press enter, and pick from a menu of themes (the current one is marked), or `toggle`. Variables:
+
+| Variable | Default | |
+| --- | --- | --- |
+| `LAUNCHER_WORD` | `theme` | The entry's name: what you type in the launcher. |
+| `LAUNCHER_MENU` | `fuzzel --dmenu --prompt '<word>: '` | The menu command. Any dmenu-style command works: `rofi -dmenu`, `wofi --dmenu`, `tofi`, `bemenu`, ... |
+| `APPS_DIR` | `$XDG_DATA_HOME/applications`, else `~/.local/share/applications` | Where the entry goes. |
+| `DESKTOP` | `1` | `DESKTOP=0` skips it. |
+
+`make uninstall` removes the binary and the entry. (Plain `go install ./cmd` works too, but names the binary `cmd`.)
 
 Polka finds your dotfiles from, in order: `--dotfiles <dir>`, `$DOTFILES`, `~/dotfiles`, or the current directory if it's named `dotfiles`.
 
@@ -99,6 +109,8 @@ polka theme list                     list themes and the apps that have each (* 
 polka theme set <theme>              apply a theme to every app
 polka theme toggle                   apply the next theme in list order
 polka theme apply                    re-apply the current theme
+polka theme menu                     pick a theme from a menu (fuzzel, rofi, ...) and apply it
+polka theme desktop                  write an app launcher entry that opens the menu (see below)
 
 Options for set, toggle, and apply:
   -n, --dry-run     show what would change, change nothing
@@ -168,6 +180,14 @@ Now an app without `gruvbox-material` gets `gruvbox`. Chains work (`a -> b -> c`
 - A `dot.json` that fails to load is reported as a warning. It doesn't block the other apps.
 
 A failed reload is reported as a warning, not an error: the theme files are already in place, and the app will pick them up next time it starts.
+
+### The menu, and the launcher entry
+
+`polka theme menu` lists the themes (minus fallback-only ones), with the current one marked, plus `toggle`, in a dmenu-style menu, and applies what you pick. A dmenu-style menu reads items on stdin and prints the choice. The default is `fuzzel --dmenu`; `--menu '<command>'` picks another (`rofi -dmenu`, `wofi --dmenu`, ...). Dismissing the menu does nothing. Since this usually runs with no terminal, errors are shown with `notify-send` when it's installed.
+
+`polka theme desktop` writes one `.desktop` file (`polka-theme.desktop`) that runs the menu. Its name is the word you type in your launcher. Options: `--word` (default `theme`), `--menu`, `--dir`, `--remove`, and `-n` to print the entry instead. The entry runs polka by absolute path, with `--dotfiles` filled in, because launchers often don't have your shell's `PATH` or `$DOTFILES`. Themes are read when the menu opens, so adding a theme needs no re-run. It only touches files it wrote (marked `X-Polka-Generated=true`). `make install` runs it for you.
+
+(Why a menu and not one entry per theme, or desktop actions? A `.desktop` file can't take typed arguments, and fuzzel only lists desktop actions with `show-actions=yes`, which applies to every app.)
 
 ### Example: kitty
 
@@ -255,8 +275,10 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 ## Development
 
 ```sh
-go test ./...
-go vet ./...
+make            # build bin/polka
+make test       # go test ./...
+make check      # gofmt check, go vet, and tests
+make help       # every target
 ```
 
 | Package            | What's in it                                                                                                    |
