@@ -1,105 +1,270 @@
-## brainstorm
+# polka
 
-Most of my dotfiles setup scripts do the following:
+**One command to manage dotfiles that are split by app and by machine.**
 
-- Check for a `./dots/<host>` directory that matches the current host.
-    - If one exists, it uses that. Note: need to be able to override this via a cli arg.
-    - If one does not exist, it lists the ones that are present, asks if you want to use one as a base, or make a new one (this simply results in a new, empty directory with the host's name).
-        - If you make a new one, it will ask if you want to copy or just use (i.e. symlink to) the specified config.
+Most dotfiles managers assume one config per app. Mine don't fit that: kitty has a config per machine, neovim picks its plugins by hostname, and every app has its own way of setting colors. That used to mean a dozen hand-written `setup.sh` scripts, each re-implementing "find this machine's config, or ask which one to copy". It also meant changing my theme by hand in eleven different files.
 
-It'd be nice to just be able to run an executable: `polka`.
+Polka turns those repeated chores into data. Each app's directory gets a small `dot.json` describing it: where its per-host configs live, what its theme files are, how to reload it. Polka does the rest.
 
-Place a `polka.json` file in your `dotfiles` directory root to define presets, etc.
+Polka is young. Today it does **theme switching** fully. Setting up dotfiles (replacing the `setup.sh` scripts) is the next big piece; see [Status](#status).
 
-A config file, `dot.json`, must exist in each applications' dotfiles/<app> dir.
+```sh
+$ polka theme set gruvbox-material
+btop: applied
+fuzzel: applied
+ghostty: applied
+hyprland: applied
+kitty: applied
+neovim: applied
+tmux (gruvbox, standing in for gruvbox-material): applied
+waybar: applied
+wayle: applied
+weechat: applied
+wezterm: applied
+```
 
-## config
+Every app switches, and each running one reloads live: kitty, nvim, tmux, Hyprland and the rest. tmux has no gruvbox-material theme, so it falls back to plain gruvbox.
 
-### `polka.json`
+## Contents
+
+- [Status](#status)
+- [Install](#install)
+- [Dotfiles layout](#dotfiles-layout)
+- [`polka theme`](#polka-theme)
+- [`dot.json` reference](#dotjson-reference)
+- [`polka.json` reference](#polkajson-reference)
+- [Per-machine state](#per-machine-state)
+- [Roadmap](#roadmap)
+- [Development](#development)
+
+## Status
+
+| Feature                                                                                   | State                                                                               |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `polka theme` (switch every app's theme, layered overrides, theme fallbacks, live reload) | **Works.** Used daily on Linux.                                                     |
+| Loading and validating `dot.json` / `polka.json`                                          | **Works.**                                                                          |
+| Per-host config lookup ("this machine has no config; use or copy another host's?")        | **Works.** Used by `polka theme`. Not yet by setup.                                 |
+| `polka setup` (run each app's setup, replacing the `setup.sh` scripts)                    | **Not implemented.** The command exists but does nothing.                           |
+| Presets in `polka.json` (named groups of apps per platform)                               | **Not implemented.** They're parsed, but nothing uses them yet.                     |
+| `polka dot new` (scaffold a new app directory)                                            | **Not implemented.** The command and flags exist but do nothing.                    |
+| macOS                                                                                     | **Untested.** Nothing is Linux-only by design, but it hasn't been run on a Mac yet. |
+| Windows                                                                                   | **Untested.** Reload commands run through `sh`.                                     |
+
+## Install
+
+Requires Go 1.27+.
+
+```sh
+git clone git@github.com:rewgs/polka.git
+cd polka
+go build -o ~/.local/bin/polka ./cmd
+```
+
+(`go install ./cmd` works too, but names the binary `cmd`.)
+
+Polka finds your dotfiles from, in order: `--dotfiles <dir>`, `$DOTFILES`, `~/dotfiles`, or the current directory if it's named `dotfiles`.
+
+## Dotfiles layout
+
+```
+dotfiles
+├── polka.json              <- optional: settings that apply across apps (theme fallbacks, presets)
+├── kitty
+│   ├── dot.json            <- describes kitty to polka
+│   ├── setup.sh
+│   └── dots
+│       ├── common          <- shared by every host
+│       │   └── themes
+│       │       ├── onedark.conf
+│       │       ├── gruvbox-material.conf
+│       │       └── overrides
+│       │           └── onedark.conf       <- tweaks to onedark, on every host
+│       ├── rewgs-x1c11     <- one directory per host (matched against the hostname)
+│       │   ├── kitty.conf
+│       │   └── themes
+│       │       └── overrides
+│       │           └── onedark.conf       <- tweaks to onedark, on this host only
+│       └── rewgs-arch
+│           └── kitty.conf
+└── ...
+```
+
+Polka only looks at directories directly inside the dotfiles directory that contain a `dot.json`. The rest of each app's layout is up to you; `dot.json` says where things are.
+
+## `polka theme`
+
+```
+polka theme                          print the current theme
+polka theme list                     list themes and the apps that have each (* marks the current one)
+polka theme set <theme>              apply a theme to every app
+polka theme toggle                   apply the next theme in list order
+polka theme apply                    re-apply the current theme
+
+Options for set, toggle, and apply:
+  -n, --dry-run     show what would change, change nothing
+  --no-reload       update theme files without telling running apps
+  --only a,b        only these apps (by name or directory); doesn't change the recorded current theme
+
+Options for `polka theme` itself (they go before the subcommand):
+  --dotfiles <dir>  the dotfiles directory
+  --host <name>     act as another host, e.g. `polka theme --host rewgs-arch set onedark -n`
+```
+
+### The idea: a theme is a file in the app's own format
+
+Polka never generates an app's config, and it doesn't use a universal color format. A theme for kitty is a kitty config file, a theme for tmux is a tmux config file, and so on. Each app loads it through its **own** include, import or theme mechanism, so the app's config stays normal and doesn't know polka exists. All polka does is:
+
+1. point each theme layer at the right file, and
+2. run the app's normal reload command (a signal, `hyprctl reload`, `tmux source-file`, ...).
+
+### Layers
+
+Each app has up to three layers per theme, applied in order. Later layers win.
+
+| Layer    | Purpose                                   |
+| -------- | ----------------------------------------- |
+| `base`   | The theme itself. Required.               |
+| `common` | Your tweaks to that theme, on every host. |
+| `host`   | Your tweaks to that theme, on one host.   |
+
+An override contains only what it changes, so you can retheme one color in one part of one app on one machine: one line in one file.
+
+### Strategies: how the layers reach the app
+
+Different apps can combine files in different ways, so each app's `dot.json` picks a strategy:
+
+| Strategy | What polka does                                                                                                                                                                              | For apps that...                                        | Examples                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `link`   | Symlinks each layer into the target directory as `<layer><ext>` (`base.conf`, `common.conf`, `host.conf`). A layer with no file links to an empty file. The app's config includes all three. | can include files, with later values winning            | kitty, ghostty, tmux, wezterm, neovim, Hyprland, fuzzel, wayle, waybar |
+| `concat` | Writes the layers that exist, in order, into one target file.                                                                                                                                | can't include files, but let later keys win             | btop, WeeChat                                                          |
+| `copy`   | Copies the last layer that exists to the target file.                                                                                                                                        | can do neither (e.g. TOML, which forbids repeated keys) | (planned: Halloy)                                                      |
+
+Links and files are always replaced atomically (written under a temporary name, then renamed), and never by writing through an existing symlink.
+
+### Which host's overrides?
+
+`{host}` in a layer path is the host whose overrides apply. Polka picks it like this:
+
+1. **Apps without per-host configs** (no `hosts` in `dot.json`): this machine's hostname.
+2. This machine's own host directory, if it has one.
+3. A **saved choice**: an earlier answer from step 4, kept in `~/.local/state/polka/hosts.json`, if that directory still exists.
+4. **Ask** which host's config to use instead, either as-is (the answer is saved) or as a copy (it becomes this host's own). Polka only asks from an interactive terminal, and never during a dry run.
+5. Otherwise, skip the host layer and say so. A theme switch run from a keybind or script never hangs on a question.
+
+### Theme fallbacks
+
+Not every app has every theme. In `polka.json`:
+
+```json
+{ "themes": { "gruvbox-material": { "fallback": "gruvbox" } } }
+```
+
+Now an app without `gruvbox-material` gets `gruvbox`. Chains work (`a -> b -> c`); loops are rejected. The recorded current theme stays the one you asked for. `polka theme list` shows fallbacks (`tmux via gruvbox`), and `toggle` skips themes that only exist as fallbacks, so it doesn't stop on a theme only one app has.
+
+### What gets skipped
+
+- Apps that aren't installed (their `exe`, or `name`, isn't on `PATH`).
+- Apps without the requested theme or any fallback for it.
+- A `dot.json` that fails to load is reported as a warning. It doesn't block the other apps.
+
+A failed reload is reported as a warning, not an error: the theme files are already in place, and the app will pick them up next time it starts.
+
+### Example: kitty
+
+`kitty/dot.json`:
 
 ```json
 {
-    "presets": [
-        {
-            "name": "<preset1>",
-            "platforms": ["macOS", "Linux"],
-            "apps": ["app1", "app2", "etc"]
+    "name": "kitty",
+    "hosts": "dots",
+    "scripts": { "setup": "setup.sh" },
+    "theme": {
+        "themes": ["onedark", "gruvbox-material"],
+        "strategy": "link",
+        "layers": {
+            "base": "dots/common/themes/{theme}.conf",
+            "common": "dots/common/themes/overrides/{theme}.conf",
+            "host": "dots/{host}/themes/overrides/{theme}.conf"
         },
-        {
-            "name": "<preset2>",
-            "platforms": ["macOS", "Linux", "Windows"],
-            "apps": ["app3", "app4", "app5", "etc"]
-        }
-    ]
+        "target": "~/.local/state/polka/theme/kitty",
+        "reload": "pkill -USR1 -x kitty; true"
+    }
 }
 ```
 
-### `dot.json`
+`kitty/dots/rewgs-x1c11/kitty.conf`:
 
-```json
-{
-    // The name of the application. Gets from the parent directory's name.
-    "name": "<name>",
-
-    // (optional) Used for checking if the application is installed in cases where the name of
-    // the app (and thus its dotfiles directory name) differs from its executable name,
-    // e.g. neovim vs nvim.
-    "exe": "<exe>",
-
-    // Like package.json files, these can be called from the command line.
-    // The only one that is required is "setup," which runs the specified file for the specified OS.
-    // OS options: darwin, linux, windows
-    // If the OS option is excluded and it's simply written as e.g. `"setup": "setup.py"`,
-    // that one script will be used on all operating systems.
-    "scripts": {
-        "setup": {
-            "darwin": "setup.sh",
-            "linux": "setup.sh",
-            "windows": "setup.ps1"
-        },
-    },
-    "themes": [
-        "onedark",
-        "gruvbox-material"
-    ]
+```conf
+include ~/.local/state/polka/theme/kitty/base.conf
+include ~/.local/state/polka/theme/kitty/common.conf
+include ~/.local/state/polka/theme/kitty/host.conf
 ```
 
-## cli
+Reload commands should be no-ops when the app isn't running (hence `; true`). Otherwise every switch reports a failed reload.
 
+## `dot.json` reference
+
+All paths are relative to the app's directory unless noted otherwise.
+
+| Field                 | Type                               | Description                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                | string                             | The app's name. Defaults to the directory name.                                                                                                                                                             |
+| `exe`                 | string                             | The executable, if it isn't `name` (e.g. `nvim` for `neovim`). Used to tell whether the app is installed.                                                                                                   |
+| `hosts`               | string                             | The directory holding one subdirectory per host, e.g. `"dots"` or `"dots/lua/machines"`. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, and hidden ones, aren't hosts. |
+| `scripts.setup`       | string, or object                  | The setup script: one for every OS (`"setup.sh"`), or one per OS (`{"darwin": "setup.sh", "linux": "setup.sh", "windows": "setup.ps1"}`). Not run by anything yet.                                          |
+| `theme.themes`        | string[]                           | The themes this app has files for.                                                                                                                                                                          |
+| `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                  |
+| `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`.                                                                                                                                                           |
+| `theme.layers.common` | string                             | Optional. Must contain `{theme}`.                                                                                                                                                                           |
+| `theme.layers.host`   | string                             | Optional. Must contain `{theme}`; usually contains `{host}`.                                                                                                                                                |
+| `theme.target`        | string                             | `link`: the directory for the pointers. `concat`/`copy`: the file to write. May be absolute, start with `~/`, or be relative to the app's directory, and may contain `{host}`.                              |
+| `theme.reload`        | string                             | Optional. A shell command (run with `sh`, from the app's directory) that makes running instances pick up the change.                                                                                        |
+
+Polka validates the whole file and reports every problem at once.
+
+## `polka.json` reference
+
+Optional. It lives at the root of the dotfiles directory.
+
+| Field                    | Description                                                                |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `themes.<name>.fallback` | The theme to use for apps that don't have `<name>`.                        |
+| `presets`                | Named lists of apps per platform, for `polka setup`. Parsed, not used yet. |
+
+## Per-machine state
+
+Everything polka records about a machine lives in `~/.local/state/polka/`:
+
+| Path            | Contents                                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `theme/current` | The current theme's name.                                                                                            |
+| `theme/<app>/`  | `link`-strategy pointers.                                                                                            |
+| `theme/empty`   | The empty file that missing layers link to. It's a real file because some apps (ghostty) refuse to read `/dev/null`. |
+| `hosts.json`    | Saved "use this other host's config" choices, per app.                                                               |
+
+`$XDG_STATE_HOME` is deliberately ignored. App configs reference these paths literally, because some apps (fuzzel's `include`, wayle's `imports`) can't expand environment variables. Polka and those configs have to agree on one fixed location.
+
+## Roadmap
+
+- **`polka setup`:** run each app's setup from `dot.json`, choosing the script by OS. Then absorb the per-host logic every `setup.sh` re-implements: find `dots/<host>`, or ask whether to use or copy another host's config. That part is already written (`internal/hostdir`) and used by `polka theme`. The goal is setup scripts with no host-selection code at all, and eventually none for the simple "symlink `dots/<host>` to `~/.config/<app>`" case.
+- **Presets:** `polka setup --preset <name>` sets up a named group of apps from `polka.json`, filtered by platform. With no preset, a preset named `default` is used if there is one; otherwise every app with a `dot.json`.
+- **`polka dot new`:** scaffold a new app directory (`dots/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
+- **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
+- **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
+
+## Development
+
+```sh
+go test ./...
+go vet ./...
 ```
-polka
-    dot
-        new: Create scaffold for new app dotfiles
-            -n, --name <name>
-            -p, --path <path>
-            -t, --from-template <name>
-            -d, --dir-per-host <boolean>: Creates a subdirectory in the dots directory for the current host.
-            -T, --with-theme(s) <theme-name>, <theme-name-2>, ...
-        setup <path>: Set up the specified application
-    setup
-        -p, --preset <name>: Specify a preset defined in polka.json. If a "default" preset exists and this flag is omitted, it is used; if this flag is omitted and no "default" preset exists, sets up all applications with directories that contain `dot.json` files.
-```
 
-## for now
-
-For now, let's build exactly what I need:
-
-- A `polka` binary.
-- More or less replaces `setup.sh` files. But for now, let's just have it run these files if present.
-    - I'll have to write simplified scripts without the machine-selection functionality. Though, maybe it's an opportunity to just refactor them so that functionality is more easily removed...
-- This binary generalizes and handles the machine-selection functionality.
-- Assumes a `dots` directory.
-
-## basic example
-
-```bash
-# Assuming I'm running this in the dotfiles directory.
-polka dot new --name neovim path .
-```
-
-This runs the following:
-
-```go
-dot := NewDot("neovim", pwd)
-err := dot.Init()
-```
+| Package            | What's in it                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `cmd`              | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command.                                             |
+| `internal/dot`     | `dot.json` loading/validation (`config.go`), and discovery of every `<dotfiles>/*/dot.json` (`discover.go`).    |
+| `internal/hostdir` | Per-host config lookup, and the use-or-copy prompt (`prompt.go`; the `Prompter` interface keeps it testable).   |
+| `internal/theme`   | Turns a dot plus a theme into a plan of actions (`theme.go`), and runs a switch across every dot (`switch.go`). |
+| `internal/state`   | Per-machine state, plus atomic file and symlink writes.                                                         |
+| `internal/polka`   | `polka.json` (presets, theme fallbacks).                                                                        |
+| `internal/utils`   | Small filesystem helpers.                                                                                       |
