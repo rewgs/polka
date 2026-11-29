@@ -46,6 +46,10 @@ func themeCommand() *cli.Command {
 				Name:  "dotfiles",
 				Usage: "dotfiles directory (default: $DOTFILES, else ~/dotfiles)",
 			},
+			&cli.StringFlag{
+				Name:  "host",
+				Usage: "act as this host (default: this machine's hostname); e.g. to dry-run another host's config",
+			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			dir, err := state.Dir()
@@ -171,9 +175,11 @@ func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostname, err := hostdir.Current()
-	if err != nil {
-		return nil, err
+	hostname := c.String("host")
+	if hostname == "" {
+		if hostname, err = hostdir.Current(); err != nil {
+			return nil, err
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
