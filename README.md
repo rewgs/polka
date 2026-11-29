@@ -286,6 +286,20 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 
+### Undecided: launcher settings
+
+Today the launcher entry's word (`theme`) and menu command (`fuzzel --dmenu ...`) are set when the `.desktop` file is written: `polka theme desktop --word/--menu`, which `make install` fills from `LAUNCHER_WORD`/`LAUNCHER_MENU`. Ideas considered, none chosen yet:
+
+- **Set them in polka's config**, e.g. `"launcher": {"word": "theme", "menu": "fuzzel --dmenu ..."}`. `polka theme desktop` would use these values, with `--word`/`--menu` and the Makefile variables still able to override them.
+- **Read the menu command when the menu opens**, instead of writing it into the `.desktop` file:
+  - The entry's run line would become just `polka theme --config <absolute path> menu`. `polka theme menu` would take `--menu`, else the config's value, else the fuzzel default.
+  - The prompt would be built from the word at the same time.
+  - The config path is written in as an absolute path because launchers don't get your shell's environment (e.g. `$XDG_CONFIG_HOME`). The config's `"dotfiles"` would then make `--dotfiles` unnecessary.
+- **The word itself can't be read when the menu opens.** It's the entry's `Name=`, which the launcher reads from the file, so changing it always means rewriting the file. Options:
+  - The `polka` dot's `setup.sh` runs `polka theme desktop` after linking the config.
+  - Any `polka theme` command checks the entry's name against the config and rewrites it if they differ. This helps less than it sounds: you'd look for the new word in the launcher before running polka again.
+- **Unclear:** whether launcher settings belong in polka's config at all, versus staying install-time options. The trade-off is one place to configure versus one more thing in the config.
+
 ## Development
 
 ```sh
