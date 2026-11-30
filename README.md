@@ -2,14 +2,17 @@
 
 **A half-step toward a declarative environment.**
 
-The polka is often said to get its name from the Czech _půlka_, "half", after the dance's quick half-steps. That's a fair description of this polka, too. It's a half-step toward what Nix gives you: describe your setup in files, keep them in git, and have any machine
-brought into line with them. It stops well short of the rest. There's no store, no hashing, no new language, and no rebuilding your system. Your apps keep their own config files, in their own formats, and your package manager keeps its job. What you give up is Nix's guarantee of exact reproducibility.
-
-## Why it exists
-
 Most dotfiles managers assume one config per app. My dotfiles don't fit that: I often have separate configs for different computers (I like computers and thus have many). I kept solving the same problems over and over: how to separate config data specific to one machine from config data shared by all of them, re-using configs from other machines, etc. Changing themes for Neovim and Hyprland and Kitty and so on and so on became an increasingly time-consuming process.
 
 Polka turns those chores into data: each app gets a small `dot.json` saying what it needs, and polka does it.
+
+## Why "polka?"
+
+The polka is often said to get its name from the Czech _půlka_, "half", after the dance's quick half-steps. That's a fair description of _this_ "polka," too -- it's a half-step toward what Nix/Home Manager gives you: declarative configuration via file stored in a `git` repo, with the ability to quickly and easily apply said config to any machine.
+
+It stops well short of the rest, however. I always bounced off of Nix/Home Manager -- they're too big, heavy, opinionated. It seemed crazy to me that I'd have to learn a whole new programming language when, to my grug brain, Lua or even JSON (as I chose here) should do.
+
+So, there's no store, no hashing, no new language -- but also no rebuilding your system. Your apps keep their own config files, in their own formats, and your package manager keeps its job. What you give up is Nix's guarantee of exact reproducibility.
 
 | The chore                                   | What the scripts did                                                 | What polka does                                          |
 | ------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
