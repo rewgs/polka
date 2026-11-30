@@ -62,10 +62,10 @@ Every app switches, and each running one reloads live: kitty, nvim, tmux, Hyprla
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `polka theme` (switch every app's theme, layered overrides, theme fallbacks, live reload) | **Works.** Used daily on Linux.                                                     |
 | Loading and validating `dot.json` / polka's config                                        | **Works.**                                                                          |
-| Per-host config lookup ("this machine has no config; use or copy another host's?") | **Works.** |
-| `polka setup` / `polka dot setup` (link configs, fetch dependencies, run setup scripts) | **Works** on Linux. |
-| Presets in polka's config (named groups of dots per platform) | **Works.** |
-| `polka dot new` (scaffold a new app directory) | **Not implemented.** |
+| Per-host config lookup ("this machine has no config; use or copy another host's?")        | **Works.**                                                                          |
+| `polka setup` / `polka dot setup` (link configs, fetch dependencies, run setup scripts)   | **Works** on Linux.                                                                 |
+| Presets in polka's config (named groups of dots per platform)                             | **Works.**                                                                          |
+| `polka dot new` (scaffold a new app directory)                                            | **Not implemented.**                                                                |
 | macOS                                                                                     | **Untested.** Nothing is Linux-only by design, but it hasn't been run on a Mac yet. |
 | Windows                                                                                   | **Untested.** Reload commands run through `sh`.                                     |
 
@@ -167,11 +167,11 @@ Otherwise it's a list:
 }
 ```
 
-| Field      | Description |
-| ---------- | ----------- |
-| `dst`      | Required. The exact path of the link. Absolute, or starting with `~/`. |
-| `src`      | A path inside the source folder. Leave it out for the whole folder. |
-| `host`     | `true`: the source folder is this host's directory, instead of `config/`. |
+| Field      | Description                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `dst`      | Required. The exact path of the link. Absolute, or starting with `~/`.                                        |
+| `src`      | A path inside the source folder. Leave it out for the whole folder.                                           |
+| `host`     | `true`: the source folder is this host's directory, instead of `config/`.                                     |
 | `contents` | `true`: link each (non-hidden) item inside the source into the directory `dst`, instead of the source itself. |
 
 Either form can be given per OS: `{ "linux": ..., "darwin": ..., "windows": ... }`. On Windows, where symlinks need privileges, polka falls back to junctions and hard links (untested).
@@ -186,7 +186,14 @@ Either form can be given per OS: `{ "linux": ..., "darwin": ..., "windows": ... 
 ### Dependencies
 
 ```json
-{ "dependencies": [{ "git": "https://github.com/tmux-plugins/tpm", "dst": "~/.tmux/plugins/tpm" }] }
+{
+    "dependencies": [
+        {
+            "git": "https://github.com/tmux-plugins/tpm",
+            "dst": "~/.tmux/plugins/tpm"
+        }
+    ]
+}
 ```
 
 What the config needs that isn't in your dotfiles. They're cloned once; if `dst` exists, it's left alone. (Installing the app itself isn't setup's job.)
@@ -319,25 +326,27 @@ Reload commands should be no-ops when the app isn't running (hence `; true`). Ot
 
 All paths are relative to the app's directory unless noted otherwise.
 
-| Field                 | Type                               | Description                                                                                                                                                                                                     |
-| --------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                | string                             | The app's name. Defaults to the directory name.                                                                                                                                                                 |
-| `exe`                 | string                             | The executable, if it isn't `name` (e.g. `nvim` for `neovim`). Used to tell whether the app is installed.                                                                                                       |
-| `hosts` | string | The directory holding one subdirectory per host: `"config"`, or one inside it. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, hidden ones, and ones starting with `_` aren't hosts. |
-| `config` | string, list, or object | Where the config goes (see [`config`](#config-where-things-go)). |
-| `dependencies` | list | Git repositories the config needs (see [Dependencies](#dependencies)). |
-| `scripts.setup` | string, or object | A script setup runs last: one for every OS (`"scripts/setup.sh"`), or one per OS (`{"linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}`). |
-| `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                      |
-| `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                                   |
-| `theme.layers.common` | string                             | Optional. Must contain `{theme}`.                                                                                                                                                                               |
-| `theme.layers.host`   | string                             | Optional. Must contain `{theme}`; usually contains `{host}`.                                                                                                                                                    |
-| `theme.target`        | string                             | `link`: the directory for the pointers. `concat`/`copy`: the file to write. May be absolute, start with `~/`, or be relative to the app's directory, and may contain `{host}`.                                  |
-| `theme.reload`        | string                             | Optional. A shell command (run with `sh`, from the app's directory) that makes running instances pick up the change.                                                                                            |
+| Field                 | Type                               | Description                                                                                                                                                                                                              |
+| --------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                | string                             | The app's name. Defaults to the directory name.                                                                                                                                                                          |
+| `exe`                 | string                             | The executable, if it isn't `name` (e.g. `nvim` for `neovim`). Used to tell whether the app is installed.                                                                                                                |
+| `hosts`               | string                             | The directory holding one subdirectory per host: `"config"`, or one inside it. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, hidden ones, and ones starting with `_` aren't hosts. |
+| `config`              | string, list, or object            | Where the config goes (see [`config`](#config-where-things-go)).                                                                                                                                                         |
+| `dependencies`        | list                               | Git repositories the config needs (see [Dependencies](#dependencies)).                                                                                                                                                   |
+| `scripts.setup`       | string, or object                  | A script setup runs last: one for every OS (`"scripts/setup.sh"`), or one per OS (`{"linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}`).                                                                      |
+| `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                               |
+| `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                                            |
+| `theme.layers.common` | string                             | Optional. Must contain `{theme}`.                                                                                                                                                                                        |
+| `theme.layers.host`   | string                             | Optional. Must contain `{theme}`; usually contains `{host}`.                                                                                                                                                             |
+| `theme.target`        | string                             | `link`: the directory for the pointers. `concat`/`copy`: the file to write. May be absolute, start with `~/`, or be relative to the app's directory, and may contain `{host}`.                                           |
+| `theme.reload`        | string                             | Optional. A shell command (run with `sh`, from the app's directory) that makes running instances pick up the change.                                                                                                     |
 
 Polka rejects keys it doesn't know. For completion and checking in your editor, point at the [JSON Schema](./schema/dot.schema.json):
 
 ```json
-{ "$schema": "https://raw.githubusercontent.com/rewgs/polka/main/schema/dot.schema.json" }
+{
+    "$schema": "https://raw.githubusercontent.com/rewgs/polka/main/schema/dot.schema.json"
+}
 ```
 
 (`polka.json` has [one too](./schema/polka.schema.json).)
@@ -364,8 +373,8 @@ Polka rejects keys it doesn't know. For completion and checking in your editor, 
 | `themes[].fallback` | Optional. The theme to use for apps that don't have this one (see [Theme fallbacks](#theme-fallbacks)). Apps with neither are left alone.                                          |
 | `dotfiles`          | Optional. The dotfiles directory (`~/` allowed). Checked after `--dotfiles` and `$DOTFILES`, which matters when polka runs from an app launcher, without your shell's environment. |
 | `install.method`    | How to install polka. Read by the dotfiles' install script (polka may not be installed yet), not by polka itself.                                                                  |
-| `presets` | Named groups of dots for `polka setup`: `[{ "name": "default", "platforms": ["linux"], "dots": ["kitty", "zsh"] }]`. Leave out `platforms` for all of them. |
-| `hosts` | Settings for machines, by hostname. `fallback` names the host whose config to use for dots where this one has none. |
+| `presets`           | Named groups of dots for `polka setup`: `[{ "name": "default", "platforms": ["linux"], "dots": ["kitty", "zsh"] }]`. Leave out `platforms` for all of them.                        |
+| `hosts`             | Settings for machines, by hostname. `fallback` names the host whose config to use for dots where this one has none.                                                                |
 
 ## Per-machine state
 
@@ -456,9 +465,9 @@ make help       # every target
 | Package            | What's in it                                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `cmd/polka`        | The CLI (`urfave/cli/v3`). `theme.go` is the `polka theme` command, `version.go` `polka version`.               |
-| `internal/dot` | `dot.json` loading/validation (`config.go`, `setup.go`), and finding dots (`discover.go`). |
-| `internal/hostdir` | Per-host config lookup (`choose.go`), and the use-or-copy prompt (`prompt.go`). |
-| `internal/setup` | Plans how to set up a dot (`plan.go`), and does it (`execute.go`). |
+| `internal/dot`     | `dot.json` loading/validation (`config.go`, `setup.go`), and finding dots (`discover.go`).                      |
+| `internal/hostdir` | Per-host config lookup (`choose.go`), and the use-or-copy prompt (`prompt.go`).                                 |
+| `internal/setup`   | Plans how to set up a dot (`plan.go`), and does it (`execute.go`).                                              |
 | `internal/theme`   | Turns a dot plus a theme into a plan of actions (`theme.go`), and runs a switch across every dot (`switch.go`). |
 | `internal/state`   | Per-machine state, plus atomic file and symlink writes.                                                         |
 | `internal/polka`   | Polka's own config (themes and fallbacks, presets).                                                             |
