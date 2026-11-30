@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// Config represents polka's own config file, ~/.config/polka/config.json (see DefaultConfigPath).
-// It's meant to live in your dotfiles like any other app's config, as a "polka" dot.
+// Config represents polka's own config file, ~/.config/polka.json (see DefaultConfigPath).
+// It's meant to be kept in your dotfiles and symlinked into place. Polka isn't a Dot itself.
 //
 //	{
 //	    "dotfiles": "~/dotfiles",
@@ -47,16 +47,16 @@ type Theme struct {
 	Fallback string `json:"fallback,omitempty"`
 }
 
-// DefaultConfigPath returns $XDG_CONFIG_HOME/polka/config.json, or ~/.config/polka/config.json.
+// DefaultConfigPath returns $XDG_CONFIG_HOME/polka.json, or ~/.config/polka.json.
 func DefaultConfigPath() (string, error) {
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "polka", "config.json"), nil
+		return filepath.Join(dir, "polka.json"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".config", "polka", "config.json"), nil
+	return filepath.Join(home, ".config", "polka.json"), nil
 }
 
 // NewConfig reads and validates the config file at path.

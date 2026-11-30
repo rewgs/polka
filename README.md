@@ -74,15 +74,14 @@ On Linux, `make install` also adds an app launcher entry, so you can switch them
 
 `polka version` prints the commit polka was built from (`--commit` for just the hash).
 
-Polka reads its own config from `~/.config/polka/config.json` (see [Polka's config](#polkas-config)); `polka theme` needs at least the list of themes there. It finds your dotfiles from, in order: `--dotfiles <dir>`, `$DOTFILES`, the config's `dotfiles`, `~/dotfiles`, or the current directory if it's named `dotfiles`.
+Polka reads its own config from `~/.config/polka.json` (see [Polka's config](#polkas-config)); `polka theme` needs at least the list of themes there. It finds your dotfiles from, in order: `--dotfiles <dir>`, `$DOTFILES`, the config's `dotfiles`, `~/dotfiles`, or the current directory if it's named `dotfiles`.
 
 ## Dotfiles layout
 
 ```
 dotfiles
 ├── polka
-│   └── config
-│       └── config.json     <- polka's own config (themes, ...), linked to ~/.config/polka
+│   └── polka.json          <- polka's own config (themes, ...), linked to ~/.config/polka.json
 ├── kitty
 │   ├── dot.json            <- describes kitty to polka
 │   ├── scripts
@@ -123,7 +122,7 @@ Options for set, toggle, and apply:
   --only a,b        only these apps (by name or directory); doesn't change the recorded current theme
 
 Options for `polka theme` itself (they go before the subcommand):
-  --config <file>   polka's config (default: ~/.config/polka/config.json)
+  --config <file>   polka's config (default: ~/.config/polka.json)
   --dotfiles <dir>  the dotfiles directory
   --host <name>     act as another host, e.g. `polka theme --host rewgs-arch set onedark -n`
 ```
@@ -248,7 +247,7 @@ Polka validates the whole file and reports every problem at once.
 
 ## Polka's config
 
-`~/.config/polka/config.json` (or `$XDG_CONFIG_HOME/polka/config.json`; `--config` to use another). Keep it in your dotfiles like any other app's config: a `polka` dot whose `setup.sh` links it into place.
+`~/.config/polka.json` (or `$XDG_CONFIG_HOME/polka.json`; `--config` to use another). Keep it in your dotfiles and symlink it into place. Polka isn't a dot itself, so it has no `dot.json`.
 
 ```json
 {
@@ -341,7 +340,7 @@ Today the launcher entry's word (`theme`) and menu command (`fuzzel --dmenu ...`
     - The prompt would be built from the word at the same time.
     - The config path is written in as an absolute path because launchers don't get your shell's environment (e.g. `$XDG_CONFIG_HOME`). The config's `"dotfiles"` would then make `--dotfiles` unnecessary.
 - **The word itself can't be read when the menu opens.** It's the entry's `Name=`, which the launcher reads from the file, so changing it always means rewriting the file. Options:
-    - The `polka` dot's `setup.sh` runs `polka theme desktop` after linking the config.
+    - The dotfiles' `polka/scripts/setup.sh` runs `polka theme desktop` after linking the config.
     - Any `polka theme` command checks the entry's name against the config and rewrites it if they differ. This helps less than it sounds: you'd look for the new word in the launcher before running polka again.
 - **Unclear:** whether launcher settings belong in polka's config at all, versus staying install-time options. The trade-off is one place to configure versus one more thing in the config.
 
