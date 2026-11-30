@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -209,8 +210,8 @@ func LoadConfig(path string) (*Config, error) {
 // Validate reports every problem with the Config at once.
 func (c *Config) Validate() error {
 	var errs []error
-	if filepath.IsAbs(c.Hosts) || strings.HasPrefix(c.Hosts, "~") {
-		errs = append(errs, errors.New("hosts: must be relative to the dot's root"))
+	if hosts := path.Clean(c.Hosts); c.Hosts != "" && hosts != "config" && !strings.HasPrefix(hosts, "config/") {
+		errs = append(errs, fmt.Errorf("hosts: %q must be \"config\" or a directory inside it", c.Hosts))
 	}
 	errs = append(errs, c.validateSetup())
 	if c.Theme != nil {

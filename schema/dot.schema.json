@@ -19,7 +19,8 @@
         },
         "hosts": {
             "type": "string",
-            "description": "The directory holding one subdirectory per host, e.g. \"config\". Leave out if the app has no per-host configs."
+            "pattern": "^config(/|$)",
+            "description": "The directory holding one subdirectory per host: \"config\", or one inside it. Leave out if the app has no per-host configs."
         },
         "config": {
             "description": "Where the dot's config goes.",

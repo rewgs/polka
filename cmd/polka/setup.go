@@ -204,29 +204,19 @@ func newSetup(c *cli.Command) (*setupRun, error) {
 	return s, nil
 }
 
-// find returns the dots with the given names (or directory names).
-func (s *setupRun) find(names []string) ([]dot.Loaded, error) {
+// find returns the dots that refs refer to (see dot.Find), without repeats.
+func (s *setupRun) find(refs []string) ([]dot.Loaded, error) {
 	var found []dot.Loaded
 	seen := map[string]bool{}
-	for _, name := range names {
-		ok := false
-		for _, d := range s.dots {
-			if d.Config.Name == name || filepath.Base(d.Root) == name {
-				ok = true
-				if !seen[d.Root] {
-					seen[d.Root] = true
-					found = append(found, d)
-				}
-			}
+	for _, ref := range refs {
+		d, err := dot.Find(s.dots, ref)
+		if err != nil {
+			// The dot may be there, but broken.
+			return nil, errors.Join(append([]error{err}, s.broken...)...)
 		}
-		if !ok {
-			err := fmt.Errorf("no dot named %q in %s", name, s.env.DotfilesDir)
-			for _, b := range s.broken {
-				if strings.Contains(b.Error(), filepath.Join(s.env.DotfilesDir, name, "dot.json")) {
-					err = b
-				}
-			}
-			return nil, err
+		if !seen[d.Root] {
+			seen[d.Root] = true
+			found = append(found, d)
 		}
 	}
 	return found, nil

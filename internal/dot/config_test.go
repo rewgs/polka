@@ -124,7 +124,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 		{
 			"absolute hosts",
 			`{"hosts": "/etc/x"}`,
-			[]string{"hosts: must be relative"},
+			[]string{`hosts: "/etc/x" must be "config" or`},
 		},
 		{
 			"every theme problem reported at once",
@@ -140,6 +140,9 @@ func TestLoadConfigInvalid(t *testing.T) {
 				"theme.layers.host: must contain {theme}",
 			},
 		},
+		{"hosts outside config", `{"hosts": "machines"}`, []string{"hosts:"}},
+		{"hosts escapes config", `{"hosts": "config/../machines"}`, []string{"hosts:"}},
+		{"hosts merely starts with config", `{"hosts": "configs"}`, []string{"hosts:"}},
 		{"unknown key", `{"dependancies": []}`, []string{`unknown field "dependancies"`}},
 		{"unknown key in an entry", `{"config": [{"dest": "~/x"}]}`, []string{`unknown field "dest"`}},
 		{"unknown key in an OS's entry", `{"config": {"linux": [{"dst": "~/x", "hots": true}]}}`, []string{`unknown field "hots"`}},

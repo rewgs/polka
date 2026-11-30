@@ -31,7 +31,7 @@ type Switcher struct {
 	// config). Chains are followed; they must not loop.
 	Fallbacks map[string]string
 
-	// Only limits the switch to these Dots (by name or directory name). Empty means all.
+	// Only limits the switch to these Dots (by name, path, or directory name). Empty means all.
 	Only []string
 
 	DryRun   bool
@@ -197,22 +197,24 @@ func (s *Switcher) dots() ([]dot.Loaded, error) {
 
 	var dots []dot.Loaded
 	for _, d := range all {
-		if d.Config.Theme == nil {
-			continue
-		}
-		if len(s.Only) > 0 && !slices.Contains(s.Only, d.Config.Name) && !slices.Contains(s.Only, filepath.Base(d.Root)) {
-			continue
-		}
-		dots = append(dots, d)
-	}
-	for _, name := range s.Only {
-		if !slices.ContainsFunc(dots, func(d dot.Loaded) bool {
-			return d.Config.Name == name || filepath.Base(d.Root) == name
-		}) {
-			return nil, fmt.Errorf("no themable dot named %q", name)
+		if d.Config.Theme != nil {
+			dots = append(dots, d)
 		}
 	}
-	return dots, nil
+	if len(s.Only) == 0 {
+		return dots, nil
+	}
+	var only []dot.Loaded
+	for _, ref := range s.Only {
+		d, err := dot.Find(dots, ref)
+		if err != nil {
+			return nil, fmt.Errorf("--only: %w", err)
+		}
+		if !slices.ContainsFunc(only, func(o dot.Loaded) bool { return o.Root == d.Root }) {
+			only = append(only, d)
+		}
+	}
+	return only, nil
 }
 
 // installed reports whether d's application is installed: its exe (or, without one, its name)
