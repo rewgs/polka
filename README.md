@@ -394,6 +394,7 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 
 ## Roadmap
 
+- **Next: presets.** They work (`polka setup --preset <name>`), but none are defined yet. Decide which ones to have and what goes in each, starting with `default`; without it, plain `polka setup` only lists what there is.
 - **Theme section without placeholders:** replace the `{theme}`/`{host}` paths in `dot.json`'s `theme` with fields, like `config`'s.
 - **`polka status` and `polka unlink`:** show and undo what setup did.
 - **`polka dot new`:** scaffold a new app directory (`config/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
