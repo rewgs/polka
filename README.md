@@ -81,12 +81,12 @@ Polka reads its own config from `~/.config/polka/config.json` (see [Polka's conf
 ```
 dotfiles
 ├── polka
-│   └── dots
+│   └── config
 │       └── config.json     <- polka's own config (themes, ...), linked to ~/.config/polka
 ├── kitty
 │   ├── dot.json            <- describes kitty to polka
 │   ├── setup.sh
-│   └── dots
+│   └── config
 │       ├── common          <- shared by every host
 │       │   └── themes
 │       │       ├── onedark.conf
@@ -201,14 +201,14 @@ A failed reload is reported as a warning, not an error: the theme files are alre
 ```json
 {
     "name": "kitty",
-    "hosts": "dots",
+    "hosts": "config",
     "scripts": { "setup": "setup.sh" },
     "theme": {
         "strategy": "link",
         "layers": {
-            "base": "dots/common/themes/{theme}.conf",
-            "common": "dots/common/themes/overrides/{theme}.conf",
-            "host": "dots/{host}/themes/overrides/{theme}.conf"
+            "base": "config/common/themes/{theme}.conf",
+            "common": "config/common/themes/overrides/{theme}.conf",
+            "host": "config/{host}/themes/overrides/{theme}.conf"
         },
         "target": "~/.local/state/polka/theme/kitty",
         "reload": "pkill -USR1 -x kitty; true"
@@ -216,7 +216,7 @@ A failed reload is reported as a warning, not an error: the theme files are alre
 }
 ```
 
-`kitty/dots/rewgs-x1c11/kitty.conf`:
+`kitty/config/rewgs-x1c11/kitty.conf`:
 
 ```conf
 include ~/.local/state/polka/theme/kitty/base.conf
@@ -234,7 +234,7 @@ All paths are relative to the app's directory unless noted otherwise.
 | --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                | string                             | The app's name. Defaults to the directory name.                                                                                                                                                             |
 | `exe`                 | string                             | The executable, if it isn't `name` (e.g. `nvim` for `neovim`). Used to tell whether the app is installed.                                                                                                   |
-| `hosts`               | string                             | The directory holding one subdirectory per host, e.g. `"dots"` or `"dots/lua/machines"`. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, and hidden ones, aren't hosts. |
+| `hosts`               | string                             | The directory holding one subdirectory per host, e.g. `"config"` or `"config/lua/machines"`. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, and hidden ones, aren't hosts. |
 | `scripts.setup`       | string, or object                  | The setup script: one for every OS (`"setup.sh"`), or one per OS (`{"darwin": "setup.sh", "linux": "setup.sh", "windows": "setup.ps1"}`). Not run by anything yet.                                          |
 | `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                  |
 | `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                               |
@@ -282,9 +282,9 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 
 ## Roadmap
 
-- **`polka setup`:** run each app's setup from `dot.json`, choosing the script by OS. Then absorb the per-host logic every `setup.sh` re-implements: find `dots/<host>`, or ask whether to use or copy another host's config. That part is already written (`internal/hostdir`) and used by `polka theme`. The goal is setup scripts with no host-selection code at all, and eventually none for the simple "symlink `dots/<host>` to `~/.config/<app>`" case.
+- **`polka setup`:** run each app's setup from `dot.json`, choosing the script by OS. Then absorb the per-host logic every `setup.sh` re-implements: find `config/<host>`, or ask whether to use or copy another host's config. That part is already written (`internal/hostdir`) and used by `polka theme`. The goal is setup scripts with no host-selection code at all, and eventually none for the simple "symlink `config/<host>` to `~/.config/<app>`" case.
 - **Presets:** `polka setup --preset <name>` sets up a named group of apps from polka's config, filtered by platform. With no preset, a preset named `default` is used if there is one; otherwise every app with a `dot.json`.
-- **`polka dot new`:** scaffold a new app directory (`dots/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
+- **`polka dot new`:** scaffold a new app directory (`config/`, `README.md`, a starter `dot.json`), optionally with a directory for this host and theme files.
 - **`polka dot <command>`:** commands that act on one app (one dot), e.g.:
     - `setup`: set the app up (link its config, etc.).
     - `install`: install the app itself, e.g. through a package manager.
@@ -294,7 +294,7 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
         ```
         kitty/
         ├── dot.json
-        ├── dots/
+        ├── config/
         └── scripts/
             ├── setup.sh        <- `polka dot kitty setup`
             ├── reload.sh       <- `polka dot kitty reload`
@@ -308,10 +308,10 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
         - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
         - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
 - **Copied (not linked) configs, for apps that rewrite their own files.** WeeChat saves its whole config on exit, so in git its tracked files change on every theme switch; btop, fish (`fish_variables`), Karabiner, and most GUI editors behave the same way. For these apps, polka would **copy** the tracked files into place instead of symlinking them, and sync the two sides on request (the chezmoi model):
-    - **Declared in the app's own `dot.json`** (decided). The tracked files stay in the app's folder (e.g. `weechat/dots/`); a new section says to copy them, where to, and how to sync. A sketch:
+    - **Declared in the app's own `dot.json`** (decided). The tracked files stay in the app's folder (e.g. `weechat/config/`); a new section says to copy them, where to, and how to sync. A sketch:
         ```json
         "sync": {
-            "src": "dots",
+            "src": "config",
             "dst": "~/.config/weechat",
             "exclude": ["sec.conf", "logs/", "weechat.log"],
             "before_pull": "scripts/save.sh",

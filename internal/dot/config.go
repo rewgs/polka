@@ -23,7 +23,7 @@ type Config struct {
 	Exe string `json:"exe,omitempty"`
 
 	// Hosts is the directory, relative to the Dot's root, that contains one subdirectory per
-	// host (e.g. "dots", or "dots/lua/machines"). Empty if the Dot has no per-host configs.
+	// host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
 	Hosts string `json:"hosts,omitempty"`
 
 	Scripts Scripts `json:"scripts"`

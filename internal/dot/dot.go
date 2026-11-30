@@ -10,25 +10,25 @@ import (
 
 // Dot represents a directory containing configuration files and setup scripts for an application.
 // The minimum required contents are:
-// - dots dir
+// - config dir
 // - README.md file
 // - dot.json file
 type Dot struct {
 	Name       string
 	Root       string
-	DotsDir    string
+	ConfigDir  string
 	ReadmeFile string
 	ConfigFile string
 	ParentDir  string // NOTE: Always check for zero value when reading this.
 }
 
-// Init performs all initialiation functions for a new Dot -- creates dots dir, a blank README.md file, and a bare dot.json config file.
+// Init performs all initialiation functions for a new Dot -- creates config dir, a blank README.md file, and a bare dot.json config file.
 func (d *Dot) Init() error {
 	// 0755 sets standard permissions (owner: read/write/execute, group/others: read/execute)
-	err := os.Mkdir(d.DotsDir, 0755)
+	err := os.Mkdir(d.ConfigDir, 0755)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("dots dir of %s already exists: %s", d.Name, d.DotsDir)
+			return fmt.Errorf("config dir of %s already exists: %s", d.Name, d.ConfigDir)
 		} else {
 			return err
 		}
@@ -110,7 +110,7 @@ func NewDot(name string, root string, opts ...option) (*Dot, error) {
 	d := Dot{
 		Name:       name,
 		Root:       root,
-		DotsDir:    filepath.Join(root, "dots"),
+		ConfigDir:  filepath.Join(root, "config"),
 		ReadmeFile: filepath.Join(root, "README.md"),
 		ConfigFile: filepath.Join(root, "dot.json"),
 	}
