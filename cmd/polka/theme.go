@@ -9,9 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	"github.com/rewgs/polka/internal/state"
 	"github.com/rewgs/polka/internal/theme"
-	"github.com/urfave/cli/v3"
 )
 
 // applyFlags are shared by the theme subcommands that apply a theme.

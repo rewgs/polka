@@ -8,9 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	"github.com/rewgs/polka/internal/hostdir"
 	"github.com/rewgs/polka/internal/polka"
-	"github.com/urfave/cli/v3"
 )
 
 func main() {

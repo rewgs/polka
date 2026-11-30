@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urfave/cli/v3"
+
 	"github.com/rewgs/polka/internal/dot"
 	"github.com/rewgs/polka/internal/hostdir"
 	"github.com/rewgs/polka/internal/polka"
 	"github.com/rewgs/polka/internal/setup"
 	"github.com/rewgs/polka/internal/state"
-	"github.com/urfave/cli/v3"
 )
 
 func setupFlags() []cli.Flag {
