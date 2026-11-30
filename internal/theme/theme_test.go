@@ -55,24 +55,24 @@ func (f *fixture) write(rel, contents string) {
 func (f *fixture) addTerm(reload string) {
 	f.write("term/dot.json", `{
 		"name": "term",
-		"hosts": "dots",
+		"hosts": "config",
 		"theme": {
 			"strategy": "link",
 			"layers": {
-				"base": "dots/common/themes/{theme}.conf",
-				"common": "dots/common/themes/overrides/{theme}.conf",
-				"host": "dots/{host}/themes/overrides/{theme}.conf"
+				"base": "config/common/themes/{theme}.conf",
+				"common": "config/common/themes/overrides/{theme}.conf",
+				"host": "config/{host}/themes/overrides/{theme}.conf"
 			},
 			"target": "~/.local/state/polka/theme/term",
 			"reload": `+jsonString(reload)+`
 		}
 	}`)
-	f.write("term/dots/common/themes/onedark.conf", "bg onedark\n")
-	f.write("term/dots/common/themes/gruvbox.conf", "bg gruvbox\n")
-	f.write("term/dots/common/themes/overrides/onedark.conf", "fg common\n")
-	f.write("term/dots/rewgs-a/themes/overrides/onedark.conf", "fg host-a\n")
-	f.write("term/dots/rewgs-a/term.conf", "")
-	f.write("term/dots/rewgs-b/term.conf", "")
+	f.write("term/config/common/themes/onedark.conf", "bg onedark\n")
+	f.write("term/config/common/themes/gruvbox.conf", "bg gruvbox\n")
+	f.write("term/config/common/themes/overrides/onedark.conf", "fg common\n")
+	f.write("term/config/rewgs-a/themes/overrides/onedark.conf", "fg host-a\n")
+	f.write("term/config/rewgs-a/term.conf", "")
+	f.write("term/config/rewgs-b/term.conf", "")
 }
 
 // addMonitor adds a concat-strategy dot "monitor" without per-host dirs, like btop/weechat.
@@ -133,7 +133,7 @@ func TestApplyLink(t *testing.T) {
 	if err := s.Apply("onedark"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	themes := filepath.Join(f.dotfiles, "term", "dots")
+	themes := filepath.Join(f.dotfiles, "term", "config")
 	want := map[string]string{
 		"term/base.conf":   filepath.Join(themes, "common/themes/onedark.conf"),
 		"term/common.conf": filepath.Join(themes, "common/themes/overrides/onedark.conf"),
@@ -384,7 +384,7 @@ func TestHostWithoutConfig(t *testing.T) {
 		if err := s.Apply("onedark"); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
-		want := filepath.Join(f.dotfiles, "term/dots/rewgs-a/themes/overrides/onedark.conf")
+		want := filepath.Join(f.dotfiles, "term/config/rewgs-a/themes/overrides/onedark.conf")
 		if got := f.readlink("term/host.conf"); got != want {
 			t.Errorf("host.conf -> %s, want rewgs-a's override", got)
 		}
@@ -410,7 +410,7 @@ func TestHostWithoutConfig(t *testing.T) {
 		if err := s.Apply("onedark"); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
-		want := filepath.Join(f.dotfiles, "term/dots/rewgs-new/themes/overrides/onedark.conf")
+		want := filepath.Join(f.dotfiles, "term/config/rewgs-new/themes/overrides/onedark.conf")
 		if got := f.readlink("term/host.conf"); got != want {
 			t.Errorf("host.conf -> %s, want the copied override", got)
 		}

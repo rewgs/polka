@@ -1,16 +1,16 @@
 {
     "name": "weechat",
     "scripts": {
-        "setup": "setup.py"
+        "setup": "scripts/setup.py"
     },
     "theme": {
         "strategy": "concat",
         "layers": {
-            "base": "dots/themes/{theme}.theme",
-            "common": "dots/themes/overrides/common/{theme}.theme",
-            "host": "dots/themes/overrides/{host}/{theme}.theme"
+            "base": "config/themes/{theme}.theme",
+            "common": "config/themes/overrides/common/{theme}.theme",
+            "host": "config/themes/overrides/{host}/{theme}.theme"
         },
-        "target": "dots/themes/current.theme",
-        "reload": "./theme-apply.sh current"
+        "target": "config/themes/current.theme",
+        "reload": "./scripts/theme-apply.sh current"
     }
 }

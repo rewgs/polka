@@ -19,10 +19,10 @@ func TestLoadConfigFixtures(t *testing.T) {
 		hostPath string
 		reload   bool
 	}{
-		{"kitty", "kitty", "", "dots", StrategyLink, "dots/{host}/themes/overrides/{theme}.conf", true},
-		{"nvim", "neovim", "nvim", "dots/lua/machines", StrategyLink, "dots/lua/machines/{host}/themes/overrides/{theme}.lua", true},
-		{"btop", "btop", "", "dots", StrategyConcat, "dots/{host}/themes/overrides/{theme}.theme", true},
-		{"weechat", "weechat", "", "", StrategyConcat, "dots/themes/overrides/{host}/{theme}.theme", true},
+		{"kitty", "kitty", "", "config", StrategyLink, "config/{host}/themes/overrides/{theme}.conf", true},
+		{"nvim", "neovim", "nvim", "config/lua/machines", StrategyLink, "config/lua/machines/{host}/themes/overrides/{theme}.lua", true},
+		{"btop", "btop", "", "config", StrategyConcat, "config/{host}/themes/overrides/{theme}.theme", true},
+		{"weechat", "weechat", "", "", StrategyConcat, "config/themes/overrides/{host}/{theme}.theme", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.dir, func(t *testing.T) {
@@ -69,9 +69,9 @@ func TestScriptFor(t *testing.T) {
 		want   string
 		ok     bool
 	}{
-		{"string applies to every OS", kitty.Scripts.Setup, "windows", "setup.sh", true},
-		{"per-OS", nvim.Scripts.Setup, "windows", "setup.ps1", true},
-		{"per-OS", nvim.Scripts.Setup, "linux", "setup.sh", true},
+		{"string applies to every OS", kitty.Scripts.Setup, "windows", "scripts/setup.sh", true},
+		{"per-OS", nvim.Scripts.Setup, "windows", "scripts/setup.ps1", true},
+		{"per-OS", nvim.Scripts.Setup, "linux", "scripts/setup.sh", true},
 		{"per-OS, missing OS", nvim.Scripts.Setup, "freebsd", "", false},
 		{"unset", Script{}, "linux", "", false},
 	}
@@ -130,7 +130,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 			"every theme problem reported at once",
 			`{"theme": {
 				"strategy": "symlink",
-				"layers": {"common": "/abs/{theme}.conf", "host": "dots/{host}/x.conf"}
+				"layers": {"common": "/abs/{theme}.conf", "host": "config/{host}/x.conf"}
 			}}`,
 			[]string{
 				`theme.strategy: must be "link", "concat", or "copy", not "symlink"`,
@@ -142,7 +142,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 		},
 		{
 			"base layer depends on the host",
-			`{"theme": {"strategy": "link", "layers": {"base": "dots/{host}/{theme}.conf"}, "target": "t"}}`,
+			`{"theme": {"strategy": "link", "layers": {"base": "config/{host}/{theme}.conf"}, "target": "t"}}`,
 			[]string{"theme.layers.base: mustn't contain {host}"},
 		},
 	}

@@ -1,15 +1,15 @@
 {
     "name": "kitty",
-    "hosts": "dots",
+    "hosts": "config",
     "scripts": {
-        "setup": "setup.sh"
+        "setup": "scripts/setup.sh"
     },
     "theme": {
         "strategy": "link",
         "layers": {
-            "base": "dots/common/themes/{theme}.conf",
-            "common": "dots/common/themes/overrides/{theme}.conf",
-            "host": "dots/{host}/themes/overrides/{theme}.conf"
+            "base": "config/common/themes/{theme}.conf",
+            "common": "config/common/themes/overrides/{theme}.conf",
+            "host": "config/{host}/themes/overrides/{theme}.conf"
         },
         "target": "~/.local/state/polka/theme/kitty",
         "reload": "pkill -USR1 -x kitty"

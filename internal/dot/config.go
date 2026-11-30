@@ -23,7 +23,7 @@ type Config struct {
 	Exe string `json:"exe,omitempty"`
 
 	// Hosts is the directory, relative to the Dot's root, that contains one subdirectory per
-	// host (e.g. "dots", or "dots/lua/machines"). Empty if the Dot has no per-host configs.
+	// host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
 	Hosts string `json:"hosts,omitempty"`
 
 	Scripts Scripts `json:"scripts"`
@@ -40,8 +40,8 @@ type Scripts struct {
 // Script is either one script for every OS, or one per OS (keyed by runtime.GOOS values:
 // "darwin", "linux", "windows").
 //
-//	"setup": "setup.sh"
-//	"setup": {"darwin": "setup.sh", "linux": "setup.sh", "windows": "setup.ps1"}
+//	"setup": "scripts/setup.sh"
+//	"setup": {"darwin": "scripts/setup.sh", "linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}
 type Script struct {
 	All  string
 	ByOS map[string]string

@@ -46,7 +46,7 @@ func main() {
 							&cli.StringFlag{
 								Name:    "dir-per-host",
 								Aliases: []string{"h"},
-								Usage:   "create a subdirectory in the dots directory for the current host.",
+								Usage:   "create a subdirectory in the config directory for the current host.",
 							},
 							&cli.StringSliceFlag{
 								Name:    "with-theme(s)",

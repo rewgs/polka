@@ -1,17 +1,17 @@
 {
     "name": "btop",
-    "hosts": "dots",
+    "hosts": "config",
     "scripts": {
-        "setup": "setup.sh"
+        "setup": "scripts/setup.sh"
     },
     "theme": {
         "strategy": "concat",
         "layers": {
-            "base": "dots/themes/{theme}.theme",
-            "common": "dots/themes/overrides/{theme}.theme",
-            "host": "dots/{host}/themes/overrides/{theme}.theme"
+            "base": "config/themes/{theme}.theme",
+            "common": "config/themes/overrides/{theme}.theme",
+            "host": "config/{host}/themes/overrides/{theme}.theme"
         },
-        "target": "dots/themes/current.theme",
+        "target": "config/themes/current.theme",
         "reload": "pkill -USR2 -x btop; true"
     }
 }

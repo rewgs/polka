@@ -1,7 +1,7 @@
 // Package hostdir finds the per-host config directory a Dot uses on this machine.
 //
 // A Dot with per-host configs keeps one subdirectory per host in its hosts directory (e.g.
-// dots/rewgs-x1c11). If the current host has none, Resolve asks which existing host's config
+// config/rewgs-x1c11). If the current host has none, Resolve asks which existing host's config
 // to use instead: either as-is, or as a copy that becomes this host's own config.
 package hostdir
 

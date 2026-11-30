@@ -10,7 +10,7 @@ import (
 
 func writeConfig(t *testing.T, contents string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "config.json")
+	path := filepath.Join(t.TempDir(), "polka.json")
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -62,12 +62,12 @@ func TestConfigInvalid(t *testing.T) {
 
 func TestDefaultConfigPath(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/cfg")
-	if got, _ := DefaultConfigPath(); got != "/cfg/polka/config.json" {
+	if got, _ := DefaultConfigPath(); got != "/cfg/polka.json" {
 		t.Errorf("got %q", got)
 	}
 	t.Setenv("XDG_CONFIG_HOME", "")
 	home, _ := os.UserHomeDir()
-	if got, _ := DefaultConfigPath(); got != filepath.Join(home, ".config", "polka", "config.json") {
+	if got, _ := DefaultConfigPath(); got != filepath.Join(home, ".config", "polka.json") {
 		t.Errorf("got %q", got)
 	}
 }

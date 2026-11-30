@@ -44,7 +44,7 @@ func themeCommand() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  "config",
-				Usage: "polka's config file (default: ~/.config/polka/config.json)",
+				Usage: "polka's config file (default: ~/.config/polka.json)",
 			},
 			&cli.StringFlag{
 				Name:  "dotfiles",
@@ -308,7 +308,7 @@ func runMenu(c *cli.Command) error {
 	}
 }
 
-// loadConfig loads polka's config: --config, else ~/.config/polka/config.json.
+// loadConfig loads polka's config: --config, else ~/.config/polka.json.
 func loadConfig(c *cli.Command) (*polka.Config, error) {
 	path := c.String("config")
 	if path == "" {
