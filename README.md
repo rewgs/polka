@@ -81,7 +81,8 @@ Polka reads its own config from `~/.config/polka.json` (see [Polka's config](#po
 ```
 dotfiles
 ├── polka
-│   └── polka.json          <- polka's own config (themes, ...), linked to ~/.config/polka.json
+│   └── config
+│       └── polka.json      <- polka's own config (themes, ...), linked to ~/.config/polka.json
 ├── kitty
 │   ├── dot.json            <- describes kitty to polka
 │   ├── scripts
@@ -252,6 +253,7 @@ Polka validates the whole file and reports every problem at once.
 ```json
 {
     "dotfiles": "~/dotfiles",
+    "install": { "method": "go-install" },
     "themes": [
         { "name": "onedark" },
         { "name": "gruvbox-material", "fallback": "gruvbox" }
@@ -265,6 +267,7 @@ Polka validates the whole file and reports every problem at once.
 | `themes[].name`     | The theme's name, as used in `{theme}` in each app's `dot.json`.                                                                                                                   |
 | `themes[].fallback` | Optional. The theme to use for apps that don't have this one (see [Theme fallbacks](#theme-fallbacks)). Apps with neither are left alone.                                          |
 | `dotfiles`          | Optional. The dotfiles directory (`~/` allowed). Checked after `--dotfiles` and `$DOTFILES`, which matters when polka runs from an app launcher, without your shell's environment. |
+| `install.method`    | How to install polka. Read by the dotfiles' install script (polka may not be installed yet), not by polka itself.                                                                  |
 | `presets`           | Named lists of apps per platform, for `polka setup`. Parsed, not used yet.                                                                                                         |
 
 ## Per-machine state
