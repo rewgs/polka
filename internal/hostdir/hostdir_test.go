@@ -185,3 +185,15 @@ func TestTerminalPrompter(t *testing.T) {
 		}
 	})
 }
+
+func TestTerminalPrompterNamesTheDot(t *testing.T) {
+	var out bytes.Buffer
+	p := NewTerminalPrompter(strings.NewReader("1\n"), &out)
+	p.Dot = "kitty"
+	if _, err := p.ChooseBase("new", []string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), `kitty: No config found for host "new"`) {
+		t.Errorf("prompt = %q", out.String())
+	}
+}

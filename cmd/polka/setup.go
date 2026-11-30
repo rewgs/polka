@@ -289,6 +289,9 @@ func (s *setupRun) run(dots []dot.Loaded, skipMissing bool, confirm func() (bool
 			fmt.Fprintf(s.out, "%s: skipped (not installed)\n", name)
 			continue
 		}
+		if prompter, ok := s.env.Prompter.(*hostdir.TerminalPrompter); ok {
+			prompter.Dot = name
+		}
 		p, err := setup.NewPlan(d, s.env)
 		switch {
 		case errors.Is(err, setup.ErrNothing):

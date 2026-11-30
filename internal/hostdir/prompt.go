@@ -13,6 +13,9 @@ import (
 // TerminalPrompter asks Choose's questions on a terminal (or any reader/writer). It
 // re-asks until it gets a valid answer, and returns an error if input ends first.
 type TerminalPrompter struct {
+	// Dot is the name of the dot being asked about, shown with the question.
+	Dot string
+
 	in  *bufio.Reader
 	out io.Writer
 }
@@ -25,6 +28,9 @@ func NewTerminalPrompter(in io.Reader, out io.Writer) *TerminalPrompter {
 
 // ChooseBase lists candidates, numbered, and accepts either a number or a name.
 func (p *TerminalPrompter) ChooseBase(host string, candidates []string) (string, error) {
+	if p.Dot != "" {
+		fmt.Fprintf(p.out, "%s: ", p.Dot)
+	}
 	fmt.Fprintf(p.out, "No config found for host %q. Available configs:\n", host)
 	for i, c := range candidates {
 		fmt.Fprintf(p.out, "  %d) %s\n", i+1, c)
