@@ -1,7 +1,7 @@
 {
     "name": "weechat",
     "scripts": {
-        "setup": "setup.py"
+        "setup": "scripts/setup.py"
     },
     "theme": {
         "strategy": "concat",
@@ -11,6 +11,6 @@
             "host": "config/themes/overrides/{host}/{theme}.theme"
         },
         "target": "config/themes/current.theme",
-        "reload": "./theme-apply.sh current"
+        "reload": "./scripts/theme-apply.sh current"
     }
 }

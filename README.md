@@ -85,7 +85,8 @@ dotfiles
 │       └── config.json     <- polka's own config (themes, ...), linked to ~/.config/polka
 ├── kitty
 │   ├── dot.json            <- describes kitty to polka
-│   ├── setup.sh
+│   ├── scripts
+│   │   └── setup.sh
 │   └── config
 │       ├── common          <- shared by every host
 │       │   └── themes
@@ -202,7 +203,7 @@ A failed reload is reported as a warning, not an error: the theme files are alre
 {
     "name": "kitty",
     "hosts": "config",
-    "scripts": { "setup": "setup.sh" },
+    "scripts": { "setup": "scripts/setup.sh" },
     "theme": {
         "strategy": "link",
         "layers": {
@@ -235,7 +236,7 @@ All paths are relative to the app's directory unless noted otherwise.
 | `name`                | string                             | The app's name. Defaults to the directory name.                                                                                                                                                             |
 | `exe`                 | string                             | The executable, if it isn't `name` (e.g. `nvim` for `neovim`). Used to tell whether the app is installed.                                                                                                   |
 | `hosts`               | string                             | The directory holding one subdirectory per host, e.g. `"config"` or `"config/lua/machines"`. Omit if the app has no per-host configs. Subdirectories named `common` or `themes`, and hidden ones, aren't hosts. |
-| `scripts.setup`       | string, or object                  | The setup script: one for every OS (`"setup.sh"`), or one per OS (`{"darwin": "setup.sh", "linux": "setup.sh", "windows": "setup.ps1"}`). Not run by anything yet.                                          |
+| `scripts.setup`       | string, or object                  | The setup script: one for every OS (`"scripts/setup.sh"`), or one per OS (`{"darwin": "scripts/setup.sh", "linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}`). Not run by anything yet.                                          |
 | `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                  |
 | `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                               |
 | `theme.layers.common` | string                             | Optional. Must contain `{theme}`.                                                                                                                                                                           |
@@ -300,9 +301,9 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
             ├── reload.sh       <- `polka dot kitty reload`
             └── install/        <- a command can be a directory of scripts, e.g. one per
                 ├── pacman.sh      package manager or OS, chosen by a preference or flag
-                └── brew.sh        (like the dotfiles' polka/install/methods/)
+                └── brew.sh        (like the dotfiles' polka/scripts/install/methods/)
         ```
-        The command name maps to the file or directory, so `dot.json` would only need `scripts` entries to override the convention, e.g. per OS or for an unusual name. This replaces today's `setup.sh` at each dot's root (and `scripts.setup` in `dot.json`), and the dotfiles' `polka/install/` would move to `polka/scripts/install/`.
+        The command name maps to the file or directory, so `dot.json` would only need `scripts` entries to override the convention, e.g. per OS or for an unusual name. The dotfiles already keep their scripts this way; what's left is the commands (and dropping `scripts.setup` from `dot.json`).
     - Still to decide:
         - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
         - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).

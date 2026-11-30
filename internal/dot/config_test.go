@@ -69,9 +69,9 @@ func TestScriptFor(t *testing.T) {
 		want   string
 		ok     bool
 	}{
-		{"string applies to every OS", kitty.Scripts.Setup, "windows", "setup.sh", true},
-		{"per-OS", nvim.Scripts.Setup, "windows", "setup.ps1", true},
-		{"per-OS", nvim.Scripts.Setup, "linux", "setup.sh", true},
+		{"string applies to every OS", kitty.Scripts.Setup, "windows", "scripts/setup.sh", true},
+		{"per-OS", nvim.Scripts.Setup, "windows", "scripts/setup.ps1", true},
+		{"per-OS", nvim.Scripts.Setup, "linux", "scripts/setup.sh", true},
 		{"per-OS, missing OS", nvim.Scripts.Setup, "freebsd", "", false},
 		{"unset", Script{}, "linux", "", false},
 	}

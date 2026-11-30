@@ -4,9 +4,9 @@
     "hosts": "config/lua/machines",
     "scripts": {
         "setup": {
-            "darwin": "setup.sh",
-            "linux": "setup.sh",
-            "windows": "setup.ps1"
+            "darwin": "scripts/setup.sh",
+            "linux": "scripts/setup.sh",
+            "windows": "scripts/setup.ps1"
         }
     },
     "theme": {

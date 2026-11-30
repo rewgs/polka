@@ -2,7 +2,7 @@
     "name": "btop",
     "hosts": "config",
     "scripts": {
-        "setup": "setup.sh"
+        "setup": "scripts/setup.sh"
     },
     "theme": {
         "strategy": "concat",
