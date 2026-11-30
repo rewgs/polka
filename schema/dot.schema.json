@@ -1,0 +1,205 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/rewgs/polka/main/schema/dot.schema.json",
+    "title": "dot.json",
+    "description": "Describes one dot (an app's directory in your dotfiles) to polka.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "name": {
+            "type": "string",
+            "description": "The app's name. Defaults to the directory name."
+        },
+        "exe": {
+            "type": "string",
+            "description": "The executable, if it isn't name. Used to tell whether the app is installed."
+        },
+        "hosts": {
+            "type": "string",
+            "description": "The directory holding one subdirectory per host, e.g. \"config\". Leave out if the app has no per-host configs."
+        },
+        "config": {
+            "description": "Where the dot's config goes.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/destination/oneOf/0"
+                },
+                {
+                    "$ref": "#/$defs/destination/oneOf/1"
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "darwin": {
+                            "$ref": "#/$defs/destination"
+                        },
+                        "linux": {
+                            "$ref": "#/$defs/destination"
+                        },
+                        "windows": {
+                            "$ref": "#/$defs/destination"
+                        }
+                    },
+                    "minProperties": 1
+                }
+            ]
+        },
+        "dependencies": {
+            "type": "array",
+            "description": "What the config needs that isn't in the dotfiles. Fetched once, then left alone.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "git": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The URL of a git repository to clone."
+                    },
+                    "dst": {
+                        "type": "string",
+                        "pattern": "^(~$|~/|/|[A-Za-z]:[\\\\/])",
+                        "description": "Where to put it. Absolute, or starting with ~/."
+                    }
+                },
+                "required": [
+                    "git",
+                    "dst"
+                ]
+            }
+        },
+        "scripts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "setup": {
+                    "description": "Run by setup after everything else. One script, or one per OS.",
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "darwin": {
+                                    "type": "string"
+                                },
+                                "linux": {
+                                    "type": "string"
+                                },
+                                "windows": {
+                                    "type": "string"
+                                }
+                            },
+                            "minProperties": 1
+                        }
+                    ]
+                }
+            }
+        },
+        "theme": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "strategy": {
+                    "enum": [
+                        "link",
+                        "concat",
+                        "copy"
+                    ],
+                    "description": "How the theme's layers reach the app."
+                },
+                "layers": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "base": {
+                            "type": "string",
+                            "pattern": "\\{theme\\}",
+                            "not": {
+                                "pattern": "\\{host\\}"
+                            },
+                            "description": "The theme itself. Must contain {theme}."
+                        },
+                        "common": {
+                            "type": "string",
+                            "pattern": "\\{theme\\}",
+                            "description": "Tweaks shared by every host."
+                        },
+                        "host": {
+                            "type": "string",
+                            "pattern": "\\{theme\\}",
+                            "description": "Tweaks for one host."
+                        }
+                    },
+                    "required": [
+                        "base"
+                    ]
+                },
+                "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Where the layers end up: a directory for link, a file otherwise."
+                },
+                "reload": {
+                    "type": "string",
+                    "description": "A shell command that makes a running app pick up the theme."
+                }
+            },
+            "required": [
+                "strategy",
+                "layers",
+                "target"
+            ]
+        }
+    },
+    "$defs": {
+        "entry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "src": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A path inside the source folder. Leave out for the whole folder."
+                },
+                "dst": {
+                    "type": "string",
+                    "pattern": "^(~$|~/|/|[A-Za-z]:[\\\\/])",
+                    "description": "The exact path of the link. Absolute, or starting with ~/."
+                },
+                "host": {
+                    "type": "boolean",
+                    "description": "The source folder is this host's config directory (needs \"hosts\"), instead of config/."
+                },
+                "contents": {
+                    "type": "boolean",
+                    "description": "Link each (non-hidden) item inside the source into the directory dst, instead of the source itself."
+                }
+            },
+            "required": [
+                "dst"
+            ]
+        },
+        "destination": {
+            "oneOf": [
+                {
+                    "type": "string",
+                    "pattern": "^(~/|/|[A-Za-z]:[\\\\/])",
+                    "description": "Where to link the source folder: the host's if \"hosts\" is set, else config/."
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/entry"
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -21,9 +20,8 @@ type Switcher struct {
 	Hostname    string
 	Home        string
 
-	// Prompter asks which host config to use when a Dot has none for Hostname and no choice
-	// has been saved. Nil means never ask: the host layer is skipped instead.
-	Prompter hostdir.Prompter
+	// HostFallback is the host configured to stand in for Hostname (see hostdir.Choose).
+	HostFallback string
 
 	// Available are the themes on offer, in order (from polka's config). It's the order
 	// toggle and the menu use.
@@ -114,7 +112,6 @@ func (s *Switcher) Apply(theme string) error {
 	if err != nil {
 		return fmt.Errorf("loading saved host choices: %w", err)
 	}
-	hostsChanged := false
 
 	emptyFile := filepath.Join(state.ThemeDir(s.StateDir), "empty")
 	if !s.DryRun {
@@ -131,13 +128,7 @@ func (s *Switcher) Apply(theme string) error {
 			continue
 		}
 
-		host, changed, err := s.hostFor(d, hosts)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", d.Config.Name, err))
-			fmt.Fprintf(s.Out, "%s: error: %v\n", d.Config.Name, err)
-			continue
-		}
-		hostsChanged = hostsChanged || changed
+		host := s.hostFor(d, hosts)
 
 		resolved := s.resolve(d, theme)
 		if resolved == "" {
@@ -183,11 +174,6 @@ func (s *Switcher) Apply(theme string) error {
 	}
 
 	if !s.DryRun {
-		if hostsChanged {
-			if err := hosts.Save(s.StateDir); err != nil {
-				failures = append(failures, fmt.Errorf("saving host choices: %w", err))
-			}
-		}
 		if applied > 0 && len(s.Only) == 0 {
 			if err := state.SetCurrentTheme(s.StateDir, theme); err != nil {
 				failures = append(failures, fmt.Errorf("saving current theme: %w", err))
@@ -244,44 +230,19 @@ func (s *Switcher) installed(d dot.Loaded) bool {
 	return err == nil
 }
 
-// hostFor returns what {host} expands to for d, and whether it changed the saved host
-// choices:
-//
-//  1. Dots without per-host configs: this machine's hostname.
-//  2. This machine's own host config, if it has one.
-//  3. A previously saved choice of another host's config, if that config still exists.
-//  4. Otherwise ask (unless there's no Prompter, or this is a dry run), and save the answer.
-//  5. If not asking, "": the host layer is skipped.
-func (s *Switcher) hostFor(d dot.Loaded, hosts state.Hosts) (string, bool, error) {
+// hostFor returns what {host} expands to for d: for Dots without per-host configs, this machine's
+// hostname; otherwise whatever hostdir.Choose settles on without asking. If that's nothing, "":
+// the host layer is skipped. (Asking, and copying configs, is setup's job.)
+func (s *Switcher) hostFor(d dot.Loaded, hosts state.Hosts) string {
 	if d.Config.Hosts == "" {
-		return s.Hostname, false, nil
+		return s.Hostname
 	}
 	hostsDir := filepath.Join(d.Root, d.Config.Hosts)
-	if _, err := hostdir.Find(hostsDir, s.Hostname); err == nil {
-		return s.Hostname, false, nil
-	}
-	if saved, ok := hosts[d.Config.Name]; ok {
-		if info, err := os.Stat(filepath.Join(hostsDir, saved)); err == nil && info.IsDir() {
-			return saved, false, nil
-		}
-		fmt.Fprintf(s.Out, "%s: saved host config %q no longer exists\n", d.Config.Name, saved)
-	}
-	if s.Prompter == nil || s.DryRun {
-		fmt.Fprintf(s.Out, "%s: no host config for %q; skipping its host layer (run interactively to choose one)\n",
-			d.Config.Name, s.Hostname)
-		return "", false, nil
-	}
-
-	fmt.Fprintf(s.Out, "%s: ", d.Config.Name)
-	result, err := hostdir.Resolve(hostsDir, s.Hostname, s.Prompter)
+	choice, err := hostdir.Choose(hostsDir, s.Hostname, hosts[d.Config.Name], s.HostFallback, nil)
 	if err != nil {
-		return "", false, err
+		fmt.Fprintf(s.Out, "%s: no host config for %q; skipping its host layer (run `polka dot setup %s` to choose one)\n",
+			d.Config.Name, s.Hostname, d.Config.Name)
+		return ""
 	}
-	if result.Host == s.Hostname {
-		// Copied: this host now has its own config, so there's nothing to remember.
-		delete(hosts, d.Config.Name)
-	} else {
-		hosts[d.Config.Name] = result.Host
-	}
-	return result.Host, true, nil
+	return choice.Host
 }

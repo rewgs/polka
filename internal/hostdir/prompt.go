@@ -10,17 +10,17 @@ import (
 	"strings"
 )
 
-// TerminalPrompter asks Resolve's questions on a terminal (or any reader/writer). It
+// TerminalPrompter asks Choose's questions on a terminal (or any reader/writer). It
 // re-asks until it gets a valid answer, and returns an error if input ends first.
 type TerminalPrompter struct {
-	in  *bufio.Scanner
+	in  *bufio.Reader
 	out io.Writer
 }
 
 // NewTerminalPrompter returns a TerminalPrompter that reads answers from in and writes
 // questions to out (typically os.Stdin and os.Stderr).
 func NewTerminalPrompter(in io.Reader, out io.Writer) *TerminalPrompter {
-	return &TerminalPrompter{in: bufio.NewScanner(in), out: out}
+	return &TerminalPrompter{in: bufio.NewReader(in), out: out}
 }
 
 // ChooseBase lists candidates, numbered, and accepts either a number or a name.
@@ -64,11 +64,9 @@ func (p *TerminalPrompter) ChooseAction(base, host string) (Action, error) {
 
 func (p *TerminalPrompter) ask(question string) (string, error) {
 	fmt.Fprint(p.out, question)
-	if !p.in.Scan() {
-		if err := p.in.Err(); err != nil {
-			return "", err
-		}
+	line, err := p.in.ReadString('\n')
+	if err != nil && line == "" {
 		return "", errors.New("no answer: input ended")
 	}
-	return strings.TrimSpace(p.in.Text()), nil
+	return strings.TrimSpace(line), nil
 }

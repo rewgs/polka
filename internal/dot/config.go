@@ -15,6 +15,9 @@ type Config struct {
 	// Path is the path to the dot.json file this Config was loaded from.
 	Path string `json:"-"`
 
+	// Schema is the JSON Schema editors check the file against. Polka ignores it.
+	Schema string `json:"$schema,omitempty"`
+
 	// Name is the name of the application. Defaults to the name of the directory containing
 	// dot.json.
 	Name string `json:"name"`
@@ -26,6 +29,13 @@ type Config struct {
 	// host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
 	Hosts string `json:"hosts,omitempty"`
 
+	// Config is where the Dot's config goes. Nil if polka doesn't put it in place.
+	Config *Entries `json:"config,omitempty"`
+
+	// Dependencies are fetched by setup, before Scripts.Setup runs.
+	Dependencies []Dependency `json:"dependencies,omitempty"`
+
+	// Scripts.Setup runs after everything else, for what the rest of dot.json can't express.
 	Scripts Scripts `json:"scripts"`
 
 	// Theme describes how the Dot's theme is switched. Nil if the Dot isn't themable.
@@ -181,7 +191,7 @@ func LoadConfig(path string) (*Config, error) {
 	}
 
 	var c Config
-	if err := json.Unmarshal(data, &c); err != nil {
+	if err := strictUnmarshal(data, &c); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	c.Path = path
@@ -202,6 +212,7 @@ func (c *Config) Validate() error {
 	if filepath.IsAbs(c.Hosts) || strings.HasPrefix(c.Hosts, "~") {
 		errs = append(errs, errors.New("hosts: must be relative to the dot's root"))
 	}
+	errs = append(errs, c.validateSetup())
 	if c.Theme != nil {
 		errs = append(errs, c.Theme.Validate())
 	}

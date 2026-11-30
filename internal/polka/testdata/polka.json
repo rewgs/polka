@@ -2,8 +2,8 @@
     "presets": [
         {
             "name": "unix cli",
-            "platforms": ["Unix"],
-            "apps": ["bash", "nvim", "tmux", "zsh"]
+            "platforms": ["darwin", "linux"],
+            "dots": ["bash", "nvim", "tmux", "zsh"]
         }
     ]
 }

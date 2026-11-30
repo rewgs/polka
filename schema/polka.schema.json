@@ -1,0 +1,102 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/rewgs/polka/main/schema/polka.schema.json",
+    "title": "polka.json",
+    "description": "Polka's own config.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "dotfiles": {
+            "type": "string",
+            "description": "The dotfiles directory."
+        },
+        "install": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "description": "How the dotfiles install polka."
+                }
+            },
+            "required": [
+                "method"
+            ]
+        },
+        "hosts": {
+            "type": "object",
+            "description": "Settings for machines, by hostname.",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "fallback": {
+                        "type": "string",
+                        "description": "The host whose config to use for dots where this one has none."
+                    }
+                }
+            }
+        },
+        "presets": {
+            "type": "array",
+            "description": "Named groups of dots to set up together.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "platforms": {
+                        "type": "array",
+                        "items": {
+                            "enum": [
+                                "darwin",
+                                "linux",
+                                "windows"
+                            ]
+                        },
+                        "description": "Leave out for all."
+                    },
+                    "dots": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "dots"
+                ]
+            }
+        },
+        "themes": {
+            "type": "array",
+            "description": "The themes on offer, in order.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "pattern": "^[^/\\\\]+$"
+                    },
+                    "fallback": {
+                        "type": "string",
+                        "pattern": "^[^/\\\\]*$",
+                        "description": "The theme to use for apps that don't have this one."
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            }
+        }
+    }
+}

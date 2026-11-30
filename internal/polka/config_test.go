@@ -49,6 +49,10 @@ func TestConfigInvalid(t *testing.T) {
 		{"duplicate", `{"themes": [{"name": "a"}, {"name": "a"}]}`, `"a" is listed twice`},
 		{"no name", `{"themes": [{"fallback": "a"}]}`, `themes[0]: invalid name ""`},
 		{"slash", `{"themes": [{"name": "a/b"}]}`, `invalid name "a/b"`},
+		{"unknown key", `{"themez": []}`, `unknown field "themez"`},
+		{"preset platform", `{"presets": [{"name": "a", "platforms": ["macOS"], "dots": ["x"]}]}`, `unknown platform "macOS"`},
+		{"empty preset", `{"presets": [{"name": "a"}]}`, "lists no dots"},
+		{"preset twice", `{"presets": [{"name": "a", "dots": ["x"]}, {"name": "a", "dots": ["x"]}]}`, "listed twice"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -69,5 +73,23 @@ func TestDefaultConfigPath(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	if got, _ := DefaultConfigPath(); got != filepath.Join(home, ".config", "polka.json") {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestPresetsAndHosts(t *testing.T) {
+	c, err := NewConfig(filepath.Join("testdata", "polka.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.Preset("unix cli")
+	if p == nil || !p.For("linux") || p.For("windows") || c.Preset("nope") != nil {
+		t.Errorf("preset = %+v", p)
+	}
+	c, err = NewConfig(writeConfig(t, `{"$schema": "x", "install": {"method": "go-install"}, "hosts": {"new": {"fallback": "old"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Fallback("new") != "old" || c.Fallback("other") != "" {
+		t.Error("fallbacks")
 	}
 }

@@ -71,14 +71,6 @@ func (d *Dot) Init() error {
 	return nil
 }
 
-// TODO:
-//
-// Setup runs the Dot's setup script as specified by its dot.json file.
-func (d *Dot) Setup() error {
-	// ...
-	return nil
-}
-
 // Config loads and validates the Dot's dot.json file.
 func (d *Dot) Config() (*Config, error) {
 	return LoadConfig(d.ConfigFile)

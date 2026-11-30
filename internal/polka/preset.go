@@ -1,42 +1,20 @@
 package polka
 
-import (
-	"fmt"
-	// "log"
-	"strings"
-	// "github.com/rewgs/polka/internal/dot"
-)
+import "slices"
 
+// Preset is a named group of dots to set up together.
 type Preset struct {
-	Name      string   `json:"name"`
-	Platforms []string `json:"platforms"`
-	Apps      []string `json:"apps"`
+	Name string `json:"name"`
+
+	// Platforms are the operating systems the preset is for (runtime.GOOS values). Empty means
+	// all of them.
+	Platforms []string `json:"platforms,omitempty"`
+
+	// Dots are the dots to set up, by name or directory.
+	Dots []string `json:"dots"`
 }
 
-func (p *Preset) Print() {
-	fmt.Printf("preset name: %s\n", p.Name)
-	fmt.Printf("platforms: %s\n", strings.Join(p.Platforms, " "))
-	fmt.Printf("apps: %s\n", strings.Join(p.Apps, " "))
+// For reports whether the preset is for goos.
+func (p *Preset) For(goos string) bool {
+	return len(p.Platforms) == 0 || slices.Contains(p.Platforms, goos)
 }
-
-// TODO: I don't think I want to have to provide a root argument here. Rethink this.
-//
-// func (p *Preset) Dots() ([]*dot.Dot, error) {
-// 	var dots []*dot.Dot
-// 	if len(p.apps) == 0 {
-// 		return nil, fmt.Errorf("preset contains no apps: %s\n", p.Name)
-// 	}
-// 	for _, app := range p.apps {
-// 		d, err := dot.NewDot(app, )
-// 	}
-// }
-
-// Run iterates through all the apps specified by the preset, checks if they have a dot.json file,
-// and if so, runs the setup script specified in dot.json.
-// func (p *Preset) Run() error {
-// 	for _, dot := range p.Dots {
-// 		err := dot.Setup()
-// 		return err
-// 	}
-// 	return nil
-// }

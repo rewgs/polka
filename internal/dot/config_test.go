@@ -140,6 +140,26 @@ func TestLoadConfigInvalid(t *testing.T) {
 				"theme.layers.host: must contain {theme}",
 			},
 		},
+		{"unknown key", `{"dependancies": []}`, []string{`unknown field "dependancies"`}},
+		{"unknown key in an entry", `{"config": [{"dest": "~/x"}]}`, []string{`unknown field "dest"`}},
+		{"unknown key in an OS's entry", `{"config": {"linux": [{"dst": "~/x", "hots": true}]}}`, []string{`unknown field "hots"`}},
+		{"unknown key in theme", `{"theme": {"themes": ["a"]}}`, []string{`unknown field "themes"`}},
+		{"trailing data", `{"name": "a"} {}`, []string{"after the end"}},
+		{"config of the wrong type", `{"config": 3}`, []string{"must be a destination or a list"}},
+		{"unknown OS", `{"config": {"macOS": "~/x"}, "scripts": {"setup": {"osx": "a.sh"}}}`, []string{`config: unknown OS "macOS"`, `scripts.setup: unknown OS "osx"`}},
+		{"null OS", `{"config": {"linux": null}}`, []string{"config.linux: must be"}},
+		{
+			"every setup problem reported at once",
+			`{"config": [
+				{"dst": "relative"}, {}, {"dst": "~"}, {"dst": "~/a", "src": "../x"}, {"dst": "~/b", "src": "/abs"}, {"dst": "~/c", "host": true}
+			], "dependencies": [{"git": "--upload-pack=x", "dst": "~/d"}, {"git": "u"}]}`,
+			[]string{
+				"config[0].dst: \"relative\" must be absolute", "config[1].dst: required", "config[2].dst: can't replace the home",
+				"config[3].src:", "config[4].src:", "config[5].host: needs", "dependencies[0].git: invalid", "dependencies[1].dst: required",
+			},
+		},
+		{"string form: home", `{"config": "~"}`, []string{"can't replace the home"}},
+		{"string form: empty", `{"config": ""}`, []string{"dst: required"}},
 		{
 			"base layer depends on the host",
 			`{"theme": {"strategy": "link", "layers": {"base": "config/{host}/{theme}.conf"}, "target": "t"}}`,

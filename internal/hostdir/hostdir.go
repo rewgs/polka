@@ -1,7 +1,7 @@
 // Package hostdir finds the per-host config directory a Dot uses on this machine.
 //
 // A Dot with per-host configs keeps one subdirectory per host in its hosts directory (e.g.
-// config/rewgs-x1c11). If the current host has none, Resolve asks which existing host's config
+// config/rewgs-x1c11). If the current host has none, Choose asks which existing host's config
 // to use instead: either as-is, or as a copy that becomes this host's own config.
 package hostdir
 
@@ -32,7 +32,7 @@ func Current() (string, error) {
 }
 
 // List returns the names of the host directories in hostsDir, sorted. Symlinks to directories
-// count; NotHosts and hidden directories don't.
+// count; NotHosts, hidden directories, and ones starting with "_" (e.g. _archive) don't.
 func List(hostsDir string) ([]string, error) {
 	entries, err := os.ReadDir(hostsDir)
 	if err != nil {
@@ -41,7 +41,7 @@ func List(hostsDir string) ([]string, error) {
 	var hosts []string
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || slices.Contains(NotHosts, name) {
+		if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || slices.Contains(NotHosts, name) {
 			continue
 		}
 		if isDir(filepath.Join(hostsDir, name)) {
@@ -71,64 +71,12 @@ const (
 	Copy
 )
 
-// Prompter asks the questions Resolve needs answered when a host has no config.
+// Prompter asks the questions Choose needs answered when a host has no config.
 type Prompter interface {
 	// ChooseBase returns which of candidates to base host's config on.
 	ChooseBase(host string, candidates []string) (string, error)
 	// ChooseAction returns whether to use base's config as-is or copy it for host.
 	ChooseAction(base, host string) (Action, error)
-}
-
-// Result is the host directory Resolve settled on.
-type Result struct {
-	// Host is the name of the directory used. It differs from the requested host when another
-	// host's config is used as-is, so it's what {host} should expand to.
-	Host string
-	// Path is the directory's path.
-	Path string
-	// Copied is true if the directory was just created by copying another host's config.
-	Copied bool
-}
-
-// Resolve returns host's directory in hostsDir. If there is none, it asks p which existing
-// host's config to base it on, and whether to use that config as-is or copy it.
-func Resolve(hostsDir, host string, p Prompter) (Result, error) {
-	if path, err := Find(hostsDir, host); err == nil {
-		return Result{Host: host, Path: path}, nil
-	}
-
-	candidates, err := List(hostsDir)
-	if err != nil {
-		return Result{}, err
-	}
-	if len(candidates) == 0 {
-		return Result{}, fmt.Errorf("no host configs in %s to base %q on", hostsDir, host)
-	}
-
-	base, err := p.ChooseBase(host, candidates)
-	if err != nil {
-		return Result{}, err
-	}
-	if !slices.Contains(candidates, base) {
-		return Result{}, fmt.Errorf("invalid choice %q: not one of %s", base, strings.Join(candidates, ", "))
-	}
-
-	action, err := p.ChooseAction(base, host)
-	if err != nil {
-		return Result{}, err
-	}
-	switch action {
-	case Use:
-		return Result{Host: base, Path: filepath.Join(hostsDir, base)}, nil
-	case Copy:
-		dst := filepath.Join(hostsDir, host)
-		if err := CopyDir(filepath.Join(hostsDir, base), dst); err != nil {
-			return Result{}, err
-		}
-		return Result{Host: host, Path: dst, Copied: true}, nil
-	default:
-		return Result{}, fmt.Errorf("unknown action %d", action)
-	}
 }
 
 // CopyDir copies the directory tree at src to dst, which must not exist. Symlinks are copied

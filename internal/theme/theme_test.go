@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/rewgs/polka/internal/dot"
-	"github.com/rewgs/polka/internal/hostdir"
 	"github.com/rewgs/polka/internal/state"
 )
 
@@ -347,92 +346,45 @@ func TestApplyOnly(t *testing.T) {
 	}
 }
 
-// fakePrompter always picks base and action, and counts how often it's asked.
-type fakePrompter struct {
-	base   string
-	action hostdir.Action
-	asked  int
-}
-
-func (p *fakePrompter) ChooseBase(string, []string) (string, error) { p.asked++; return p.base, nil }
-func (p *fakePrompter) ChooseAction(string, string) (hostdir.Action, error) {
-	return p.action, nil
-}
-
 func TestHostWithoutConfig(t *testing.T) {
-	t.Run("not interactive: host layer skipped", func(t *testing.T) {
-		f := newFixture(t)
-		f.addTerm("")
-		s, out := f.switcher("rewgs-new")
-		if err := s.Apply("onedark"); err != nil {
-			t.Fatal(err)
-		}
-		if got := f.readlink("term/host.conf"); got != filepath.Join(f.stateDir, "theme", "empty") {
-			t.Errorf("host.conf -> %s, want empty file", got)
-		}
-		if !strings.Contains(out.String(), `no host config for "rewgs-new"`) {
-			t.Errorf("output:\n%s", out)
-		}
-	})
-
-	t.Run("use as-is: saved and reused", func(t *testing.T) {
-		f := newFixture(t)
-		f.addTerm("")
-		s, out := f.switcher("rewgs-new")
-		p := &fakePrompter{base: "rewgs-a", action: hostdir.Use}
-		s.Prompter = p
-		if err := s.Apply("onedark"); err != nil {
-			t.Fatalf("%v\n%s", err, out)
-		}
-		want := filepath.Join(f.dotfiles, "term/config/rewgs-a/themes/overrides/onedark.conf")
-		if got := f.readlink("term/host.conf"); got != want {
-			t.Errorf("host.conf -> %s, want rewgs-a's override", got)
-		}
-		hosts, _ := state.LoadHosts(f.stateDir)
-		if hosts["term"] != "rewgs-a" {
-			t.Errorf("saved hosts = %v", hosts)
-		}
-
-		// Next time, the saved choice is used without asking.
-		if err := s.Apply("onedark"); err != nil {
-			t.Fatal(err)
-		}
-		if p.asked != 1 {
-			t.Errorf("asked %d times, want 1", p.asked)
-		}
-	})
-
-	t.Run("copy: new host dir, nothing saved", func(t *testing.T) {
-		f := newFixture(t)
-		f.addTerm("")
-		s, out := f.switcher("rewgs-new")
-		s.Prompter = &fakePrompter{base: "rewgs-a", action: hostdir.Copy}
-		if err := s.Apply("onedark"); err != nil {
-			t.Fatalf("%v\n%s", err, out)
-		}
-		want := filepath.Join(f.dotfiles, "term/config/rewgs-new/themes/overrides/onedark.conf")
-		if got := f.readlink("term/host.conf"); got != want {
-			t.Errorf("host.conf -> %s, want the copied override", got)
-		}
-		if hosts, _ := state.LoadHosts(f.stateDir); len(hosts) != 0 {
-			t.Errorf("saved hosts = %v, want none", hosts)
-		}
-	})
-
-	t.Run("dry run never asks", func(t *testing.T) {
-		f := newFixture(t)
-		f.addTerm("")
-		s, _ := f.switcher("rewgs-new")
-		p := &fakePrompter{base: "rewgs-a", action: hostdir.Copy}
-		s.Prompter = p
-		s.DryRun = true
-		if err := s.Apply("onedark"); err != nil {
-			t.Fatal(err)
-		}
-		if p.asked != 0 {
-			t.Error("dry run asked a question")
-		}
-	})
+	override := "term/config/rewgs-a/themes/overrides/onedark.conf"
+	tests := []struct {
+		name            string
+		saved, fallback string
+		want            string // "" for the empty file
+	}{
+		{"nothing to go on: host layer skipped", "", "", ""},
+		{"saved choice", "rewgs-a", "", override},
+		{"configured fallback", "", "rewgs-a", override},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.addTerm("")
+			if tt.saved != "" {
+				if err := (state.Hosts{"term": tt.saved}).Save(f.stateDir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s, out := f.switcher("rewgs-new")
+			s.HostFallback = tt.fallback
+			if err := s.Apply("onedark"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			want := filepath.Join(f.stateDir, "theme", "empty")
+			if tt.want != "" {
+				want = filepath.Join(f.dotfiles, tt.want)
+			} else if !strings.Contains(out.String(), `no host config for "rewgs-new"`) {
+				t.Errorf("output:\n%s", out)
+			}
+			if got := f.readlink("term/host.conf"); got != want {
+				t.Errorf("host.conf -> %s, want %s", got, want)
+			}
+			if _, err := os.Stat(filepath.Join(f.dotfiles, "term/config/rewgs-new")); err == nil {
+				t.Error("applying a theme created a host config")
+			}
+		})
+	}
 }
 
 func TestThemes(t *testing.T) {

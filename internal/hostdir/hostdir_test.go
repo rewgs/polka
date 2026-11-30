@@ -90,80 +90,55 @@ func (f *fakePrompter) ChooseAction(base, host string) (Action, error) {
 	return f.action, nil
 }
 
-func TestResolveExisting(t *testing.T) {
+func TestChoose(t *testing.T) {
+	tests := []struct {
+		name            string
+		saved, fallback string
+		p               *fakePrompter
+		host            string
+		want            Choice
+		err             string
+	}{
+		{"own config wins", "rewgs-arch", "rewgs-arch", nil, "rewgs-x1c11", Choice{Host: "rewgs-x1c11"}, ""},
+		{"saved before fallback", "rewgs-arch", "rewgs-x1c11", nil, "new", Choice{Host: "rewgs-arch"}, ""},
+		{"saved is gone", "gone", "rewgs-x1c11", nil, "new", Choice{Host: "rewgs-x1c11"}, ""},
+		{"fallback has none: not asking", "", "gone", nil, "new", Choice{}, "no config for host"},
+		{"use", "", "", &fakePrompter{base: "rewgs-arch", action: Use}, "new", Choice{Host: "rewgs-arch", Asked: true}, ""},
+		{"copy", "", "", &fakePrompter{base: "rewgs-arch", action: Copy}, "new", Choice{Host: "new", CopyFrom: "rewgs-arch", Asked: true}, ""},
+		{"invalid answer", "", "", &fakePrompter{base: "common"}, "new", Choice{}, `invalid choice "common"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := makeHostsDir(t)
+			var p Prompter
+			if tt.p != nil {
+				p = tt.p
+			}
+			got, err := Choose(root, tt.host, tt.saved, tt.fallback, p)
+			if got != tt.want {
+				t.Errorf("Choose = %+v, want %+v", got, tt.want)
+			}
+			if (err == nil) != (tt.err == "") || err != nil && !strings.Contains(err.Error(), tt.err) {
+				t.Errorf("err = %v, want %q", err, tt.err)
+			}
+			if _, err := os.Lstat(filepath.Join(root, "new")); err == nil {
+				t.Error("Choose copied something")
+			}
+		})
+	}
+}
+
+func TestCopyDir(t *testing.T) {
 	root := makeHostsDir(t)
-	p := &fakePrompter{}
-	r, err := Resolve(root, "rewgs-x1c11", p)
-	if err != nil {
+	dst := filepath.Join(root, "new")
+	if err := CopyDir(filepath.Join(root, "rewgs-arch"), dst); err != nil {
 		t.Fatal(err)
 	}
-	if p.asked {
-		t.Error("asked a question for a host that has a config")
+	if info, err := os.Stat(filepath.Join(dst, "run.sh")); err != nil || info.Mode().Perm() != 0o755 {
+		t.Errorf("run.sh: %v, %v", info, err)
 	}
-	if r != (Result{Host: "rewgs-x1c11", Path: filepath.Join(root, "rewgs-x1c11")}) {
-		t.Errorf("Resolve = %+v", r)
-	}
-}
-
-func TestResolveUse(t *testing.T) {
-	root := makeHostsDir(t)
-	p := &fakePrompter{base: "rewgs-arch", action: Use}
-	r, err := Resolve(root, "rewgs-new", p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(p.candidates, []string{"rewgs-arch", "rewgs-x1c11"}) {
-		t.Errorf("candidates = %v", p.candidates)
-	}
-	if r != (Result{Host: "rewgs-arch", Path: filepath.Join(root, "rewgs-arch")}) {
-		t.Errorf("Resolve = %+v", r)
-	}
-	if _, err := os.Lstat(filepath.Join(root, "rewgs-new")); err == nil {
-		t.Error("Use created a directory")
-	}
-}
-
-func TestResolveCopy(t *testing.T) {
-	root := makeHostsDir(t)
-	r, err := Resolve(root, "rewgs-new", &fakePrompter{base: "rewgs-arch", action: Copy})
-	if err != nil {
-		t.Fatal(err)
-	}
-	dst := filepath.Join(root, "rewgs-new")
-	if r != (Result{Host: "rewgs-new", Path: dst, Copied: true}) {
-		t.Errorf("Resolve = %+v", r)
-	}
-
-	data, err := os.ReadFile(filepath.Join(dst, "init.lua"))
-	if err != nil || string(data) != "arch" {
-		t.Errorf("init.lua = %q, %v", data, err)
-	}
-	info, err := os.Stat(filepath.Join(dst, "run.sh"))
-	if err != nil || info.Mode().Perm() != 0o755 {
-		t.Errorf("run.sh mode = %v, %v; want 0755", info.Mode().Perm(), err)
-	}
-	link, err := os.Readlink(filepath.Join(dst, "common"))
-	if err != nil || link != "../common" {
-		t.Errorf("common link = %q, %v; want ../common", link, err)
-	}
-	// The relative link still resolves from the copy.
-	data, err = os.ReadFile(filepath.Join(dst, "common", "theme.lua"))
-	if err != nil || string(data) != "common" {
-		t.Errorf("common/theme.lua via link = %q, %v", data, err)
-	}
-}
-
-func TestResolveInvalidChoice(t *testing.T) {
-	_, err := Resolve(makeHostsDir(t), "rewgs-new", &fakePrompter{base: "common"})
-	if err == nil || !strings.Contains(err.Error(), `invalid choice "common"`) {
-		t.Errorf("err = %v", err)
-	}
-}
-
-func TestResolveNoHosts(t *testing.T) {
-	_, err := Resolve(t.TempDir(), "rewgs-new", &fakePrompter{})
-	if err == nil || !strings.Contains(err.Error(), "no host configs") {
-		t.Errorf("err = %v", err)
+	if link, _ := os.Readlink(filepath.Join(dst, "common")); link != "../common" {
+		t.Errorf("common link = %q", link)
 	}
 }
 

@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rewgs/polka/internal/hostdir"
-	"github.com/rewgs/polka/internal/polka"
 	"github.com/rewgs/polka/internal/state"
 	"github.com/rewgs/polka/internal/theme"
 	"github.com/urfave/cli/v3"
@@ -41,21 +39,10 @@ func themeCommand() *cli.Command {
 		Usage: "show or switch the theme of every themable dot",
 		Description: "Each themable dot's dot.json has a \"theme\" section describing its theme files and how to\n" +
 			"reload the application. With no subcommand, prints the current theme.",
-		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:  "config",
-				Usage: "polka's config file (default: ~/.config/polka.json)",
-			},
-			&cli.StringFlag{
-				Name:  "dotfiles",
-				Usage: "dotfiles directory (default: $DOTFILES, else the config's \"dotfiles\", else ~/dotfiles)",
-			},
-			&cli.StringFlag{
-				Name:  "host",
-				Usage: "act as this host (default: this machine's hostname); e.g. to dry-run another host's config",
-			},
-		},
 		Action: func(ctx context.Context, c *cli.Command) error {
+			if err := rejectArgs(c); err != nil {
+				return err
+			}
 			dir, err := state.Dir()
 			if err != nil {
 				return err
@@ -308,32 +295,13 @@ func runMenu(c *cli.Command) error {
 	}
 }
 
-// loadConfig loads polka's config: --config, else ~/.config/polka.json.
-func loadConfig(c *cli.Command) (*polka.Config, error) {
-	path := c.String("config")
-	if path == "" {
-		var err error
-		if path, err = polka.DefaultConfigPath(); err != nil {
-			return nil, err
-		}
-	}
-	config, err := polka.NewConfig(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("no polka config at %s: list your themes there (see polka's README)", path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(config.Themes()) == 0 {
-		return nil, fmt.Errorf("%s: no themes listed under \"themes\"", path)
-	}
-	return config, nil
-}
-
 func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
 	config, err := loadConfig(c)
 	if err != nil {
 		return nil, err
+	}
+	if len(config.Themes()) == 0 {
+		return nil, fmt.Errorf("%s: no themes listed under \"themes\"", config.Path)
 	}
 	dotfiles, err := dotfilesDir(c.String("dotfiles"), config.Dotfiles())
 	if err != nil {
@@ -343,11 +311,9 @@ func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostname := c.String("host")
-	if hostname == "" {
-		if hostname, err = hostdir.Current(); err != nil {
-			return nil, err
-		}
+	host, err := hostname(c)
+	if err != nil {
+		return nil, err
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -355,20 +321,17 @@ func newSwitcher(c *cli.Command) (*theme.Switcher, error) {
 	}
 
 	s := &theme.Switcher{
-		DotfilesDir: dotfiles,
-		Available:   config.Themes(),
-		Fallbacks:   config.Fallbacks(),
-		StateDir:    stateDir,
-		Hostname:    hostname,
-		Home:        home,
-		Only:        splitOnly(c.StringSlice("only")),
-		DryRun:      c.Bool("dry-run"),
-		NoReload:    c.Bool("no-reload"),
-		Out:         c.Root().Writer,
-	}
-	// Only ask which host config to use when someone can answer (not from a keybind, etc.).
-	if isTerminal(os.Stdin) {
-		s.Prompter = hostdir.NewTerminalPrompter(os.Stdin, c.Root().ErrWriter)
+		DotfilesDir:  dotfiles,
+		Available:    config.Themes(),
+		Fallbacks:    config.Fallbacks(),
+		StateDir:     stateDir,
+		Hostname:     host,
+		HostFallback: config.Fallback(host),
+		Home:         home,
+		Only:         splitOnly(c.StringSlice("only")),
+		DryRun:       c.Bool("dry-run"),
+		NoReload:     c.Bool("no-reload"),
+		Out:          c.Root().Writer,
 	}
 	return s, nil
 }
@@ -384,9 +347,4 @@ func splitOnly(values []string) []string {
 		}
 	}
 	return out
-}
-
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
