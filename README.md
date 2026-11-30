@@ -329,6 +329,7 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 - Add shell auto-complete.
+- Define a remote repository/database of themes. Run `polka update` to refresh the local cache.
 
 ### Undecided: launcher settings
 
