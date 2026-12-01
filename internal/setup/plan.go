@@ -108,12 +108,15 @@ func NewPlan(d dot.Loaded, env Env) (*Plan, error) {
 	p := &planner{env: env, plan: &Plan{Dot: d}, links: map[string]string{}, removed: map[string]bool{}}
 	c := d.Config
 
-	entries, _ := c.EntriesFor(env.GOOS)
-	script, hasScript := c.Scripts.Setup.For(env.GOOS)
-	if len(entries) == 0 && len(c.Dependencies) == 0 && !hasScript {
+	if c.Setup == nil {
 		return nil, ErrNothing
 	}
-	if len(entries) == 0 && c.Config != nil && !hasScript {
+	entries, _ := c.EntriesFor(env.GOOS)
+	script, hasScript := c.Setup.Script.For(env.GOOS)
+	if len(entries) == 0 && len(c.Setup.Dependencies) == 0 && !hasScript {
+		return nil, fmt.Errorf("%w on %s", ErrNothing, env.GOOS)
+	}
+	if len(entries) == 0 && c.Setup.Config != nil && !hasScript {
 		return nil, fmt.Errorf("%w on %s", ErrNothing, env.GOOS)
 	}
 
@@ -135,7 +138,7 @@ func NewPlan(d dot.Loaded, env Env) (*Plan, error) {
 			return nil, err
 		}
 	}
-	for _, dep := range c.Dependencies {
+	for _, dep := range c.Setup.Dependencies {
 		p.dependency(dep)
 	}
 	if hasScript {

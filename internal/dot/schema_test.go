@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,7 +22,11 @@ func schemaAt(t *testing.T, path ...string) []string {
 		t.Fatal(err)
 	}
 	for _, key := range path {
-		node = node.(map[string]any)[key]
+		if i, err := strconv.Atoi(key); err == nil {
+			node = node.([]any)[i]
+		} else {
+			node = node.(map[string]any)[key]
+		}
 	}
 	var names []string
 	for name := range node.(map[string]any)["properties"].(map[string]any) {
@@ -51,8 +56,8 @@ func TestSchemaMatchesCode(t *testing.T) {
 	}{
 		{Config{}, nil},
 		{Entry{}, []string{"$defs", "entry"}},
-		{Dependency{}, []string{"properties", "dependencies", "items"}},
-		{Scripts{}, []string{"properties", "scripts"}},
+		{Dependency{}, []string{"properties", "setup", "oneOf", "1", "properties", "dependencies", "items"}},
+		{Setup{}, []string{"properties", "setup", "oneOf", "1"}},
 		{Theme{}, []string{"properties", "theme"}},
 		{Layers{}, []string{"properties", "theme", "properties", "layers"}},
 	}

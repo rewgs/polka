@@ -69,10 +69,10 @@ func TestScriptFor(t *testing.T) {
 		want   string
 		ok     bool
 	}{
-		{"string applies to every OS", kitty.Scripts.Setup, "windows", "scripts/setup.sh", true},
-		{"per-OS", nvim.Scripts.Setup, "windows", "scripts/setup.ps1", true},
-		{"per-OS", nvim.Scripts.Setup, "linux", "scripts/setup.sh", true},
-		{"per-OS, missing OS", nvim.Scripts.Setup, "freebsd", "", false},
+		{"string applies to every OS", kitty.Setup.Script, "windows", "scripts/setup.sh", true},
+		{"per-OS", nvim.Setup.Script, "windows", "scripts/setup.ps1", true},
+		{"per-OS", nvim.Setup.Script, "linux", "scripts/setup.sh", true},
+		{"per-OS, missing OS", nvim.Setup.Script, "freebsd", "", false},
 		{"unset", Script{}, "linux", "", false},
 	}
 	for _, tt := range tests {
@@ -97,7 +97,7 @@ func writeConfig(t *testing.T, dir, contents string) string {
 }
 
 func TestLoadConfigNameDefaultsToDir(t *testing.T) {
-	path := writeConfig(t, "alacritty", `{"scripts": {"setup": "setup.sh"}}`)
+	path := writeConfig(t, "alacritty", `{"setup": "setup.sh"}`)
 	c, err := LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 	}{
 		{
 			"bad script type",
-			`{"scripts": {"setup": 3}}`,
+			`{"setup": {"script": 3}}`,
 			[]string{"script must be a string or an object"},
 		},
 		{
@@ -143,26 +143,30 @@ func TestLoadConfigInvalid(t *testing.T) {
 		{"hosts outside config", `{"hosts": "machines"}`, []string{"hosts:"}},
 		{"hosts escapes config", `{"hosts": "config/../machines"}`, []string{"hosts:"}},
 		{"hosts merely starts with config", `{"hosts": "configs"}`, []string{"hosts:"}},
-		{"unknown key", `{"dependancies": []}`, []string{`unknown field "dependancies"`}},
-		{"unknown key in an entry", `{"config": [{"dest": "~/x"}]}`, []string{`unknown field "dest"`}},
-		{"unknown key in an OS's entry", `{"config": {"linux": [{"dst": "~/x", "hots": true}]}}`, []string{`unknown field "hots"`}},
+		{"setup of the wrong type", `{"setup": 3}`, []string{"setup must be a script or an object"}},
+		{"empty setup", `{"setup": {}}`, []string{"setup: needs a config"}},
+		{"empty setup script", `{"setup": ""}`, []string{"setup: needs a config"}},
+		{"the old keys", `{"scripts": {"setup": "x"}}`, []string{`unknown field "scripts"`}},
+		{"unknown key", `{"setup": {"dependancies": []}}`, []string{`unknown field "dependancies"`}},
+		{"unknown key in an entry", `{"setup": {"config": [{"dest": "~/x"}]}}`, []string{`unknown field "dest"`}},
+		{"unknown key in an OS's entry", `{"setup": {"config": {"linux": [{"dst": "~/x", "hots": true}]}}}`, []string{`unknown field "hots"`}},
 		{"unknown key in theme", `{"theme": {"themes": ["a"]}}`, []string{`unknown field "themes"`}},
 		{"trailing data", `{"name": "a"} {}`, []string{"after the end"}},
-		{"config of the wrong type", `{"config": 3}`, []string{"must be a destination or a list"}},
-		{"unknown OS", `{"config": {"macOS": "~/x"}, "scripts": {"setup": {"osx": "a.sh"}}}`, []string{`config: unknown OS "macOS"`, `scripts.setup: unknown OS "osx"`}},
-		{"null OS", `{"config": {"linux": null}}`, []string{"config.linux: must be"}},
+		{"config of the wrong type", `{"setup": {"config": 3}}`, []string{"must be a destination or a list"}},
+		{"unknown OS", `{"setup": {"config": {"macOS": "~/x"}, "script": {"osx": "a.sh"}}}`, []string{`setup.config: unknown OS "macOS"`, `setup.script: unknown OS "osx"`}},
+		{"null OS", `{"setup": {"config": {"linux": null}}}`, []string{"setup.config.linux: must be"}},
 		{
 			"every setup problem reported at once",
-			`{"config": [
+			`{"setup": {"config": [
 				{"dst": "relative"}, {}, {"dst": "~"}, {"dst": "~/a", "src": "../x"}, {"dst": "~/b", "src": "/abs"}, {"dst": "~/c", "host": true}
-			], "dependencies": [{"git": "--upload-pack=x", "dst": "~/d"}, {"git": "u"}]}`,
+			], "dependencies": [{"git": "--upload-pack=x", "dst": "~/d"}, {"git": "u"}]}}`,
 			[]string{
-				"config[0].dst: \"relative\" must be absolute", "config[1].dst: required", "config[2].dst: can't replace the home",
-				"config[3].src:", "config[4].src:", "config[5].host: needs", "dependencies[0].git: invalid", "dependencies[1].dst: required",
+				"setup.config[0].dst: \"relative\" must be absolute", "setup.config[1].dst: required", "setup.config[2].dst: can't replace the home",
+				"setup.config[3].src:", "setup.config[4].src:", "setup.config[5].host: needs", "setup.dependencies[0].git: invalid", "setup.dependencies[1].dst: required",
 			},
 		},
-		{"string form: home", `{"config": "~"}`, []string{"can't replace the home"}},
-		{"string form: empty", `{"config": ""}`, []string{"dst: required"}},
+		{"string form: home", `{"setup": {"config": "~"}}`, []string{"can't replace the home"}},
+		{"string form: empty", `{"setup": {"config": ""}}`, []string{"dst: required"}},
 		{
 			"base layer depends on the host",
 			`{"theme": {"strategy": "link", "layers": {"base": "config/{host}/{theme}.conf"}, "target": "t"}}`,

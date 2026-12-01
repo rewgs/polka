@@ -2,8 +2,8 @@
     "name": "neovim",
     "exe": "nvim",
     "hosts": "config/lua/machines",
-    "scripts": {
-        "setup": {
+    "setup": {
+        "script": {
             "darwin": "scripts/setup.sh",
             "linux": "scripts/setup.sh",
             "windows": "scripts/setup.ps1"

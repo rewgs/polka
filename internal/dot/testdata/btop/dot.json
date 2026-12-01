@@ -1,9 +1,7 @@
 {
     "name": "btop",
     "hosts": "config",
-    "scripts": {
-        "setup": "scripts/setup.sh"
-    },
+    "setup": "scripts/setup.sh",
     "theme": {
         "strategy": "concat",
         "layers": {

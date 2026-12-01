@@ -22,86 +22,96 @@
             "pattern": "^config(/|$)",
             "description": "The directory holding one subdirectory per host: \"config\", or one inside it. Leave out if the app has no per-host configs."
         },
-        "config": {
-            "description": "Where the dot's config goes.",
+        "setup": {
+            "description": "How the dot is put in place: a script, or what to do.",
             "oneOf": [
                 {
-                    "$ref": "#/$defs/destination/oneOf/0"
-                },
-                {
-                    "$ref": "#/$defs/destination/oneOf/1"
+                    "type": "string",
+                    "minLength": 1
                 },
                 {
                     "type": "object",
                     "additionalProperties": false,
+                    "minProperties": 1,
                     "properties": {
-                        "darwin": {
-                            "$ref": "#/$defs/destination"
+                        "config": {
+                            "description": "Where the dot's config goes.",
+                            "oneOf": [
+                                {
+                                    "$ref": "#/$defs/destination/oneOf/0"
+                                },
+                                {
+                                    "$ref": "#/$defs/destination/oneOf/1"
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "darwin": {
+                                            "$ref": "#/$defs/destination"
+                                        },
+                                        "linux": {
+                                            "$ref": "#/$defs/destination"
+                                        },
+                                        "windows": {
+                                            "$ref": "#/$defs/destination"
+                                        }
+                                    },
+                                    "minProperties": 1
+                                }
+                            ]
                         },
-                        "linux": {
-                            "$ref": "#/$defs/destination"
+                        "dependencies": {
+                            "type": "array",
+                            "description": "What the config needs that isn't in the dotfiles. Fetched once, then left alone.",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "git": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The URL of a git repository to clone."
+                                    },
+                                    "dst": {
+                                        "type": "string",
+                                        "pattern": "^(~$|~/|/|[A-Za-z]:[\\\\/])",
+                                        "description": "Where to put it. Absolute, or starting with ~/."
+                                    }
+                                },
+                                "required": [
+                                    "git",
+                                    "dst"
+                                ]
+                            }
                         },
-                        "windows": {
-                            "$ref": "#/$defs/destination"
+                        "script": {
+                            "description": "Run last, for what the rest can't express. One script, or one per OS.",
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "darwin": {
+                                            "type": "string"
+                                        },
+                                        "linux": {
+                                            "type": "string"
+                                        },
+                                        "windows": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "minProperties": 1
+                                }
+                            ]
                         }
-                    },
-                    "minProperties": 1
+                    }
                 }
             ]
-        },
-        "dependencies": {
-            "type": "array",
-            "description": "What the config needs that isn't in the dotfiles. Fetched once, then left alone.",
-            "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "git": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The URL of a git repository to clone."
-                    },
-                    "dst": {
-                        "type": "string",
-                        "pattern": "^(~$|~/|/|[A-Za-z]:[\\\\/])",
-                        "description": "Where to put it. Absolute, or starting with ~/."
-                    }
-                },
-                "required": [
-                    "git",
-                    "dst"
-                ]
-            }
-        },
-        "scripts": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-                "setup": {
-                    "description": "Run by setup after everything else. One script, or one per OS.",
-                    "oneOf": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "properties": {
-                                "darwin": {
-                                    "type": "string"
-                                },
-                                "linux": {
-                                    "type": "string"
-                                },
-                                "windows": {
-                                    "type": "string"
-                                }
-                            },
-                            "minProperties": 1
-                        }
-                    ]
-                }
-            }
         },
         "theme": {
             "type": "object",

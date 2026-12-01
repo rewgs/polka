@@ -100,21 +100,21 @@ func (f *fixture) wantFile(rel, contents string) {
 func TestStringForm(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/a.conf", "a")
-	f.setup(f.dot(`{"config": "~/.config/app"}`))
+	f.setup(f.dot(`{"setup": {"config": "~/.config/app"}}`))
 	f.wantLink(".config/app", "dotfiles/app/config")
 }
 
 func TestStringFormWithHosts(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/me/a.conf", "a")
-	f.setup(f.dot(`{"hosts": "config", "config": "~/.config/app"}`))
+	f.setup(f.dot(`{"hosts": "config", "setup": {"config": "~/.config/app"}}`))
 	f.wantLink(".config/app", "dotfiles/app/config/me")
 }
 
 func TestPerOS(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/a.conf", "a")
-	d := f.dot(`{"config": {"darwin": "~/Library/app", "linux": [{"src": "a.conf", "dst": "~/.a"}]}}`)
+	d := f.dot(`{"setup": {"config": {"darwin": "~/Library/app", "linux": [{"src": "a.conf", "dst": "~/.a"}]}}}`)
 	f.setup(d)
 	f.wantLink(".a", "dotfiles/app/config/a.conf")
 	f.env.GOOS = "windows"
@@ -131,10 +131,10 @@ func TestContents(t *testing.T) {
 	f.write("dotfiles/app/config/me/keys/k.conf", "k")
 	f.write("dotfiles/app/config/me/.hidden", "h")
 	f.write(".config/app/plugins/p", "mine")
-	f.setup(f.dot(`{"hosts": "config", "config": [
+	f.setup(f.dot(`{"hosts": "config", "setup": {"config": [
 		{"host": true, "contents": true, "dst": "~/.config/app"},
 		{"host": true, "src": "app.conf", "dst": "~/.app.conf"}
-	]}`))
+	]}}`))
 	f.wantLink(".config/app/app.conf", "dotfiles/app/config/me/app.conf")
 	f.wantLink(".config/app/keys", "dotfiles/app/config/me/keys")
 	f.wantLink(".app.conf", "dotfiles/app/config/me/app.conf")
@@ -151,10 +151,10 @@ func TestLinkThroughLink(t *testing.T) {
 	f.write("dotfiles/app/config/machines/me/m.lua", "m")
 	f.write("dotfiles/app/config/machines/old/m.lua", "o")
 	f.symlink(filepath.Join(f.dotfiles, "app/config/machines/old"), "dotfiles/app/config/plugins/machine")
-	f.setup(f.dot(`{"hosts": "config/machines", "config": [
+	f.setup(f.dot(`{"hosts": "config/machines", "setup": {"config": [
 		{"dst": "~/.config/app"},
 		{"host": true, "dst": "~/.config/app/plugins/machine"}
-	]}`))
+	]}}`))
 	f.wantLink("dotfiles/app/config/plugins/machine", "dotfiles/app/config/machines/me")
 	f.wantFile(".config/app/plugins/machine/m.lua", "m")
 }
@@ -162,7 +162,7 @@ func TestLinkThroughLink(t *testing.T) {
 func TestReplacesOnlyLinksIntoTheDotfiles(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/a.conf", "a")
-	d := f.dot(`{"config": [{"src": "a.conf", "dst": "~/.a"}]}`)
+	d := f.dot(`{"setup": {"config": [{"src": "a.conf", "dst": "~/.a"}]}}`)
 
 	f.symlink(filepath.Join(f.dotfiles, "app/dots/a.conf"), ".a") // dangling, but ours
 	f.setup(d)
@@ -188,7 +188,7 @@ func TestConflicts(t *testing.T) {
 			f.write("dotfiles/app/config/a.conf", "a")
 			f.write("dotfiles/app/config/b.conf", "b")
 			tt.setup(f)
-			d := f.dot(`{"config": [{"src": "b.conf", "dst": "~/.b"}, {"src": "a.conf", "dst": "~/.a"}]}`)
+			d := f.dot(`{"setup": {"config": [{"src": "b.conf", "dst": "~/.b"}, {"src": "a.conf", "dst": "~/.a"}]}}`)
 			p := f.plan(d)
 			if len(p.Conflicts()) != 1 {
 				t.Fatalf("conflicts = %+v", p.Conflicts())
@@ -218,7 +218,7 @@ func TestParentIsFile(t *testing.T) {
 	f.write("dotfiles/app/config/a.conf", "a")
 	f.write(".config", "a file")
 	f.env.Backup = true // mustn't help: what's in the way isn't at the destination
-	if p := f.plan(f.dot(`{"config": "~/.config/app"}`)); len(p.Conflicts()) != 1 {
+	if p := f.plan(f.dot(`{"setup": {"config": "~/.config/app"}}`)); len(p.Conflicts()) != 1 {
 		t.Errorf("conflicts = %+v", p.Conflicts())
 	}
 	f.wantFile(".config", "a file")
@@ -230,7 +230,7 @@ func TestParentLinkedToThisDotIsUnlinked(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/me/a.conf", "a")
 	f.symlink(filepath.Join(f.dotfiles, "app/config/me"), ".config/app")
-	f.setup(f.dot(`{"hosts": "config", "config": [{"host": true, "contents": true, "dst": "~/.config/app"}]}`))
+	f.setup(f.dot(`{"hosts": "config", "setup": {"config": [{"host": true, "contents": true, "dst": "~/.config/app"}]}}`))
 	if info, err := os.Lstat(filepath.Join(f.home, ".config/app")); err != nil || !info.IsDir() {
 		t.Errorf(".config/app isn't a real directory: %v %v", info, err)
 	}
@@ -243,7 +243,7 @@ func TestParentLinkedElsewhereInDotfilesIsAnError(t *testing.T) {
 	f.write("dotfiles/app/config/a.conf", "a")
 	f.write("dotfiles/everything/x", "x")
 	f.symlink(filepath.Join(f.dotfiles, "everything"), ".config")
-	_, err := NewPlan(f.dot(`{"config": "~/.config/app"}`), f.env)
+	_, err := NewPlan(f.dot(`{"setup": {"config": "~/.config/app"}}`), f.env)
 	if err == nil || !strings.Contains(err.Error(), "would end up inside the dotfiles") {
 		t.Errorf("err = %v", err)
 	}
@@ -253,7 +253,7 @@ func TestParentLinkedElsewhereInDotfilesIsAnError(t *testing.T) {
 func TestChangedSincePlan(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/a.conf", "a")
-	p := f.plan(f.dot(`{"config": [{"src": "a.conf", "dst": "~/.a"}]}`))
+	p := f.plan(f.dot(`{"setup": {"config": [{"src": "a.conf", "dst": "~/.a"}]}}`))
 	f.write(".a", "appeared")
 	if err := p.Execute(f.env, &bytes.Buffer{}); err == nil {
 		t.Error("overwrote a file that appeared after planning")
@@ -263,11 +263,11 @@ func TestChangedSincePlan(t *testing.T) {
 
 func TestBadEntries(t *testing.T) {
 	tests := []struct{ name, json, want string }{
-		{"missing source", `{"config": [{"src": "nope", "dst": "~/.a"}]}`, "source missing"},
-		{"same destination", `{"config": [{"src": "a", "dst": "~/.a"}, {"src": "b", "dst": "~/.a"}]}`, "two config entries"},
-		{"contents of a file", `{"config": [{"src": "a", "dst": "~/x", "contents": true}]}`, "isn't a directory"},
-		{"its own source", `{"config": [{"dst": "~/dotfiles/app/config"}]}`, "its own source"},
-		{"no host config", `{"hosts": "config", "config": [{"host": true, "dst": "~/.a"}]}`, "no config for host"},
+		{"missing source", `{"setup": {"config": [{"src": "nope", "dst": "~/.a"}]}}`, "source missing"},
+		{"same destination", `{"setup": {"config": [{"src": "a", "dst": "~/.a"}, {"src": "b", "dst": "~/.a"}]}}`, "two config entries"},
+		{"contents of a file", `{"setup": {"config": [{"src": "a", "dst": "~/x", "contents": true}]}}`, "isn't a directory"},
+		{"its own source", `{"setup": {"config": [{"dst": "~/dotfiles/app/config"}]}}`, "its own source"},
+		{"no host config", `{"hosts": "config", "setup": {"config": [{"host": true, "dst": "~/.a"}]}}`, "no config for host"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -290,7 +290,7 @@ func (p fakePrompter) ChooseAction(string, string) (hostdir.Action, error) {
 }
 
 func TestHostChoices(t *testing.T) {
-	const json = `{"hosts": "config", "config": [{"host": true, "contents": true, "dst": "~/.config/app"}]}`
+	const json = `{"hosts": "config", "setup": {"config": [{"host": true, "contents": true, "dst": "~/.config/app"}]}}`
 	t.Run("fallback", func(t *testing.T) {
 		f := newFixture(t)
 		f.write("dotfiles/app/config/other/a.conf", "a")
@@ -331,7 +331,7 @@ func TestDependencies(t *testing.T) {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
-	d := f.dot(`{"dependencies": [{"git": "` + repo + `", "dst": "~/.plugins/dep"}]}`)
+	d := f.dot(`{"setup": {"dependencies": [{"git": "` + repo + `", "dst": "~/.plugins/dep"}]}}`)
 	f.setup(d)
 	if _, err := os.Stat(filepath.Join(f.home, ".plugins/dep/.git")); err != nil {
 		t.Error("not cloned")
@@ -353,7 +353,7 @@ func TestScript(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/me/a.conf", "a")
 	f.write("dotfiles/app/scripts/setup.sh", "#!/bin/bash\necho \"$PWD|$POLKA_HOST|$POLKA_HOST_DIR|$POLKA_DOTFILES\" > out; cat ~/.config/app/a.conf 2>/dev/null; test -L "+f.home+"/.config/app\n")
-	f.setup(f.dot(`{"hosts": "config", "config": "~/.config/app", "scripts": {"setup": "scripts/setup.sh"}}`))
+	f.setup(f.dot(`{"hosts": "config", "setup": {"config": "~/.config/app", "script": "scripts/setup.sh"}}`))
 	root := filepath.Join(f.dotfiles, "app")
 	f.wantFile("dotfiles/app/out", strings.Join([]string{root, "me", root + "/config/me", f.dotfiles}, "|")+"\n")
 }
@@ -361,12 +361,12 @@ func TestScript(t *testing.T) {
 func TestScriptFailsAndEmpty(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/scripts/setup.sh", "exit 3\n")
-	p := f.plan(f.dot(`{"scripts": {"setup": "scripts/setup.sh"}}`))
+	p := f.plan(f.dot(`{"setup": "scripts/setup.sh"}`))
 	if err := p.Execute(f.env, &bytes.Buffer{}); err == nil {
 		t.Error("a failing script isn't an error")
 	}
 	f.write("dotfiles/app/scripts/setup.sh", "#!/bin/bash\n#\n# TODO\n")
-	p = f.plan(f.dot(`{"scripts": {"setup": "scripts/setup.sh"}}`))
+	p = f.plan(f.dot(`{"setup": "scripts/setup.sh"}`))
 	if len(p.Pending()) != 0 || len(p.Notes) != 1 {
 		t.Errorf("empty script: steps %+v, notes %v", p.Pending(), p.Notes)
 	}
@@ -378,10 +378,10 @@ func TestLinkThroughLinkConflict(t *testing.T) {
 	f := newFixture(t)
 	f.write("dotfiles/app/config/machines/me/m.lua", "m")
 	f.write("dotfiles/app/config/plugins/machine/mine", "mine")
-	p := f.plan(f.dot(`{"hosts": "config/machines", "config": [
+	p := f.plan(f.dot(`{"hosts": "config/machines", "setup": {"config": [
 		{"dst": "~/.config/app"},
 		{"host": true, "dst": "~/.config/app/plugins/machine"}
-	]}`))
+	]}}`))
 	if len(p.Conflicts()) != 1 {
 		t.Errorf("conflicts = %+v", p.Conflicts())
 	}

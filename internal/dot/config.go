@@ -30,29 +30,18 @@ type Config struct {
 	// host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
 	Hosts string `json:"hosts,omitempty"`
 
-	// Config is where the Dot's config goes. Nil if polka doesn't put it in place.
-	Config *Entries `json:"config,omitempty"`
-
-	// Dependencies are fetched by setup, before Scripts.Setup runs.
-	Dependencies []Dependency `json:"dependencies,omitempty"`
-
-	// Scripts.Setup runs after everything else, for what the rest of dot.json can't express.
-	Scripts Scripts `json:"scripts"`
+	// Setup is how the Dot is put in place. Nil if polka doesn't set it up.
+	Setup *Setup `json:"setup,omitempty"`
 
 	// Theme describes how the Dot's theme is switched. Nil if the Dot isn't themable.
 	Theme *Theme `json:"theme,omitempty"`
 }
 
-// Scripts are the scripts a Dot can run, relative to the Dot's root.
-type Scripts struct {
-	Setup Script `json:"setup"`
-}
-
 // Script is either one script for every OS, or one per OS (keyed by runtime.GOOS values:
 // "darwin", "linux", "windows").
 //
-//	"setup": "scripts/setup.sh"
-//	"setup": {"darwin": "scripts/setup.sh", "linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}
+//	"script": "scripts/setup.sh"
+//	"script": {"darwin": "scripts/setup.sh", "linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}
 type Script struct {
 	All  string
 	ByOS map[string]string

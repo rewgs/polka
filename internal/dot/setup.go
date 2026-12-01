@@ -15,6 +15,36 @@ import (
 // OSes are the operating systems a dot.json can name (runtime.GOOS values).
 var OSes = []string{"darwin", "linux", "windows"}
 
+// Setup is the "setup" section of a dot.json file. It's either a script, which is then all there
+// is to setting the Dot up:
+//
+//	"setup": "scripts/setup.sh"
+//
+// or a description of what to do:
+//
+//	"setup": {"config": ..., "dependencies": ..., "script": ...}
+type Setup struct {
+	// Config is where the Dot's config goes.
+	Config *Entries `json:"config,omitempty"`
+
+	// Dependencies are fetched, if they aren't there already.
+	Dependencies []Dependency `json:"dependencies,omitempty"`
+
+	// Script runs last, for what the rest can't express.
+	Script Script `json:"script"`
+}
+
+func (s *Setup) UnmarshalJSON(data []byte) error {
+	switch first(data) {
+	case '"':
+		return s.Script.UnmarshalJSON(data)
+	case '{':
+		type plain Setup // without this method
+		return strictUnmarshal(data, (*plain)(s))
+	}
+	return errors.New("setup must be a script or an object")
+}
+
 // Entry is one thing to put in place: a symlink at Dst pointing at a file or directory of the
 // Dot's.
 type Entry struct {
@@ -32,7 +62,7 @@ type Entry struct {
 	Contents bool `json:"contents,omitempty"`
 }
 
-// Entries is the "config" section of a dot.json file: where the Dot's config goes. It's one of
+// Entries is the "config" part of setup: where the Dot's config goes. It's one of
 //
 //	"~/.config/kitty"                    the whole source folder
 //	[{"src": ..., "dst": ...}, ...]      a list of entries
@@ -70,12 +100,12 @@ func (e *Entries) UnmarshalJSON(data []byte) error {
 
 // EntriesFor returns the Dot's config entries on goos, and false if it has none there.
 func (c *Config) EntriesFor(goos string) ([]Entry, bool) {
-	if c.Config == nil {
+	if c.Setup == nil || c.Setup.Config == nil {
 		return nil, false
 	}
-	list := c.Config.all
+	list := c.Setup.Config.all
 	if list == nil {
-		list = c.Config.byOS[goos]
+		list = c.Setup.Config.byOS[goos]
 	}
 	if list == nil {
 		return nil, false
@@ -106,6 +136,10 @@ func validDst(dst string) error {
 }
 
 func (c *Config) validateSetup() error {
+	s := c.Setup
+	if s == nil {
+		return nil
+	}
 	var errs []error
 	check := func(where string, l *entryList) {
 		if l == nil {
@@ -136,25 +170,28 @@ func (c *Config) validateSetup() error {
 			}
 		}
 	}
-	if c.Config != nil {
-		if c.Config.byOS == nil {
-			check("config", c.Config.all)
+	if s.Config != nil {
+		if s.Config.byOS == nil {
+			check("setup.config", s.Config.all)
 		}
-		for goos, l := range c.Config.byOS {
-			errs = append(errs, validOS("config", goos))
-			check("config."+goos, l)
+		for goos, l := range s.Config.byOS {
+			errs = append(errs, validOS("setup.config", goos))
+			check("setup.config."+goos, l)
 		}
 	}
-	for i, d := range c.Dependencies {
+	for i, d := range s.Dependencies {
 		if d.Git == "" || strings.HasPrefix(d.Git, "-") {
-			errs = append(errs, fmt.Errorf("dependencies[%d].git: invalid URL %q", i, d.Git))
+			errs = append(errs, fmt.Errorf("setup.dependencies[%d].git: invalid URL %q", i, d.Git))
 		}
 		if err := validDst(d.Dst); err != nil {
-			errs = append(errs, fmt.Errorf("dependencies[%d].%w", i, err))
+			errs = append(errs, fmt.Errorf("setup.dependencies[%d].%w", i, err))
 		}
 	}
-	for goos := range c.Scripts.Setup.ByOS {
-		errs = append(errs, validOS("scripts.setup", goos))
+	for goos := range s.Script.ByOS {
+		errs = append(errs, validOS("setup.script", goos))
+	}
+	if s.Config == nil && len(s.Dependencies) == 0 && s.Script.All == "" && len(s.Script.ByOS) == 0 {
+		errs = append(errs, errors.New("setup: needs a config, dependencies, or a script"))
 	}
 	return errors.Join(errs...)
 }

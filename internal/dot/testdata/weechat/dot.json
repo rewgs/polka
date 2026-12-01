@@ -1,8 +1,6 @@
 {
     "name": "weechat",
-    "scripts": {
-        "setup": "scripts/setup.py"
-    },
+    "setup": "scripts/setup.py",
     "theme": {
         "strategy": "concat",
         "layers": {
