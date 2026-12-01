@@ -438,25 +438,33 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
         - **Argument order:** `polka dot setup kitty` vs. `polka dot kitty setup`.
         - **Picking within a directory:** how `polka dot <app> install` chooses one script from `scripts/install/` (OS, available package manager, a preference in polka's config, `--method`).
         - **Unknown commands:** whether any script in `scripts/` becomes a command (`polka dot <app> <anything>`, like `package.json` scripts), or only known ones.
-- **Copied (not linked) configs, for apps that rewrite their own files.** WeeChat saves its whole config on exit, so in git its tracked files change on every theme switch; btop, fish (`fish_variables`), Karabiner, and most GUI editors behave the same way. For these apps, polka would **copy** the tracked files into place instead of symlinking them, and sync the two sides on request (the chezmoi model):
-    - **Declared in the app's own `dot.json`** (decided). The tracked files stay in the app's folder (e.g. `weechat/config/`); a new section says to copy them, where to, and how to sync. A sketch:
+- **Copied (not linked) configs, for apps that rewrite their own files** (designed, on hold; nothing is built). WeeChat saves its settings into its config files, so when they're symlinked, every theme switch changes tracked files. For such apps, polka would **copy** files into place instead, and move changes between the two sides on request (the chezmoi model).
+    - **Proposed: `copy` on a `setup.config` entry.** (It replaces an earlier idea, a separate `sync` section.)
         ```json
-        "sync": {
-            "src": "config",
-            "dst": "~/.config/weechat",
-            "exclude": ["sec.conf", "logs/", "weechat.log"],
-            "before_pull": "scripts/save.sh",
-            "after_push": "scripts/reload.sh"
+        "setup": {
+            "config": [
+                { "src": "themes", "dst": "~/.config/weechat/themes" },
+                {
+                    "src": "*.conf",
+                    "dst": "~/.config/weechat",
+                    "copy": { "save": "scripts/save.sh", "filter": "scripts/filter.py", "reload": "scripts/reload.sh" }
+                }
+            ]
         }
         ```
-    - **Commands** (sketch): setup copies the tracked files into place on a fresh machine (if a live copy already exists and differs, it shows the difference instead of overwriting). `push` copies the repo's version to the live copy, `pull` copies live changes back for committing, and `diff`/`status` show what differs and which side changed. These could be per-dot commands (`polka dot weechat pull`).
-    - **Last-synced copy:** polka keeps a copy of the files as of the last sync in its state folder, so it can tell which side changed. If only one changed, it copies it over.
-    - **Hooks:** apps that keep settings in memory need a step around syncing. WeeChat needs `/save` before `pull`, so the file is current, and `/reload` after `push`, so it doesn't overwrite the new file on exit. That's what `before_pull`/`after_push` are for, and they fit the `scripts/` convention above.
-    - **Themes stay out of git:** with copies, `/theme apply` only touches the live copy, which ends the WeeChat quirk. But `pull` must then keep the repo's values for theme-controlled settings, or it would capture whatever colors are active. The theme files already list exactly which options those are.
-    - **Secrets never sync** (e.g. WeeChat's `sec.conf`).
-    - Still to decide:
-        - **Both sides changed:** refuse and show a diff, or attempt a three-way merge (`git merge-file`) using the last-synced copy as the base.
-        - **Scope:** WeeChat first, or WeeChat and btop together (btop has the same rewrite-on-exit behavior).
+    - **Setup** copies files that are missing, and never overwrites one that's there.
+    - **`polka dot capture <dot>`** copies live changes into the dotfiles, to review and commit. **`polka dot apply <dot>`** copies the dotfiles' version to the live one (e.g. after a `git pull`).
+    - **Last shared version:** polka keeps a copy in its state folder, so it knows which side changed. If both did, it refuses and shows the diff.
+    - **Scripts** are for what only the app knows: `save` (before capture: make the app write its settings), `filter` (on capture: keep what doesn't belong in git, like the active theme's colors, out of the files), and `reload` (after apply).
+    - **Without polka,** the dot's own setup script makes the same links and copies. Only capture and apply are lost; `cp` does their job.
+    - **Secrets never sync:** only files matching `src` in the dotfiles are considered, and WeeChat's `sec.conf` isn't tracked.
+    - **The cost:** changes made inside the app no longer show up in `git status`; you have to capture them. `polka status` could report them.
+    - **Alternative considered:** a git clean filter that swaps the default theme's values in when staging. Nothing new in polka, and the app's changes still show in git, but every clone needs it configured, it only helps this case, and secrets and logs stay in the repo's folder.
+    - **To decide:**
+        1. Is `copy` on a config entry right, rather than a `sync` section?
+        2. Is refusing enough when both sides changed, at least at first? (The alternative is a three-way merge.)
+        3. WeeChat only, at first? btop was grouped with it, but its tracked file hasn't shown changes from theme switches.
+        4. Are `capture` and `apply` the right names? (`pull` and `push` sound like git.)
 - **macOS:** run and test on macOS, including Mac-only theme targets (iTerm2 dynamic profiles, Halloy).
 - **Run `polka theme apply` during setup**, so a fresh machine gets its theme pointers without a separate step.
 - Add shell auto-complete.
