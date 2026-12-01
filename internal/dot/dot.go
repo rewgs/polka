@@ -16,9 +16,9 @@ import (
 type Dot struct {
 	Name       string
 	Root       string
-	ConfigDir  string
 	ReadmeFile string
-	ConfigFile string
+	ConfigDir  string // The application's config files
+	DotFile    string // The dot.json file
 	ParentDir  string // NOTE: Always check for zero value when reading this.
 }
 
@@ -57,7 +57,7 @@ func (d *Dot) Init() error {
 	// O_CREATE: create a new readmeFile if none exists
 	// O_EXCL: used with O_CREATE, readmeFile must not exist
 	// O_WRONLY: open for writing only
-	configFile, err := os.OpenFile(d.ConfigFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
+	configFile, err := os.OpenFile(d.DotFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
 	if err != nil {
 		if os.IsExist(err) {
 			return fmt.Errorf("file already exists: %s", configFile.Name())
@@ -73,7 +73,7 @@ func (d *Dot) Init() error {
 
 // Config loads and validates the Dot's dot.json file.
 func (d *Dot) Config() (*Config, error) {
-	return LoadConfig(d.ConfigFile)
+	return LoadConfig(d.DotFile)
 }
 
 // TODO:
@@ -104,7 +104,7 @@ func NewDot(name string, root string, opts ...option) (*Dot, error) {
 		Root:       root,
 		ConfigDir:  filepath.Join(root, "config"),
 		ReadmeFile: filepath.Join(root, "README.md"),
-		ConfigFile: filepath.Join(root, "dot.json"),
+		DotFile:    filepath.Join(root, "dot.json"),
 	}
 
 	for _, opt := range opts {

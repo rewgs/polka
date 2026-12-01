@@ -13,28 +13,13 @@ import (
 
 // Config represents a Dot's dot.json config file.
 type Config struct {
-	// Path is the path to the dot.json file this Config was loaded from.
-	Path string `json:"-"`
-
-	// Schema is the JSON Schema editors check the file against. Polka ignores it.
-	Schema string `json:"$schema,omitempty"`
-
-	// Name is the name of the application. Defaults to the name of the directory containing
-	// dot.json.
-	Name string `json:"name"`
-
-	// Exe is the application's executable, if it differs from Name (e.g. neovim vs nvim).
-	Exe string `json:"exe,omitempty"`
-
-	// Hosts is the directory, relative to the Dot's root, that contains one subdirectory per
-	// host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
-	Hosts string `json:"hosts,omitempty"`
-
-	// Setup is how the Dot is put in place. Nil if polka doesn't set it up.
-	Setup *Setup `json:"setup,omitempty"`
-
-	// Theme describes how the Dot's theme is switched. Nil if the Dot isn't themable.
-	Theme *Theme `json:"theme,omitempty"`
+	Path   string `json:"-"`                 // Path is the path to the dot.json file this Config was loaded from.
+	Schema string `json:"$schema,omitempty"` // Schema is the JSON Schema editors check the file against. Polka ignores it.
+	Name   string `json:"name"`              // Name is the name of the application. Defaults to the name of the directory containing dot.json.
+	Exe    string `json:"exe,omitempty"`     // Exe is the application's executable, if it differs from Name (e.g. neovim vs nvim).
+	Hosts  string `json:"hosts,omitempty"`   // Hosts is the directory, relative to the Dot's root, that contains one subdirectory per host (e.g. "config", or "config/lua/machines"). Empty if the Dot has no per-host configs.
+	Setup  *Setup `json:"setup,omitempty"`   // Setup is how the Dot is put in place. Nil if polka doesn't set it up.
+	Theme  *Theme `json:"theme,omitempty"`   // Theme describes how the Dot's theme is switched. Nil if the Dot isn't themable.
 }
 
 // Script is either one script for every OS, or one per OS (keyed by runtime.GOOS values:
