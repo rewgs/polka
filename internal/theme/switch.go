@@ -140,7 +140,8 @@ func (s *Switcher) Apply(theme string) error {
 			label = fmt.Sprintf("%s (%s, standing in for %s)", d.Config.Name, resolved, theme)
 		}
 
-		plan, err := NewPlan(d, Context{Theme: resolved, Host: host, EmptyFile: emptyFile, Home: s.Home})
+		plan, err := NewPlan(d, Context{Theme: resolved, Host: host, EmptyFile: emptyFile, Home: s.Home,
+			StateDir: s.StateDir, NoReload: s.NoReload})
 		if err != nil {
 			failures = append(failures, err)
 			fmt.Fprintf(s.Out, "error: %v\n", err)

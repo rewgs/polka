@@ -77,26 +77,59 @@ const (
 	// StrategyCopy copies the last existing layer to target. For applications that can neither
 	// include files nor repeat keys.
 	StrategyCopy Strategy = "copy"
+
+	// StrategyRepoint points target, a symlink the application's config already reads (usually
+	// one setup made), at the last existing layer. For applications whose themes are chosen by
+	// a whole config file, like a tmux file that declares a TPM theme plugin. Only a symlink (or
+	// nothing) at target is ever replaced.
+	StrategyRepoint Strategy = "repoint"
 )
 
 // Theme is the "theme" section of a dot.json file.
 //
-// Paths are relative to the Dot's root (except target, which may also start with "~/" or be
-// absolute) and may contain the placeholders {theme} and {host}.
+// How an application's theme is changed is up to the application, so a Dot either runs its own
+// script, or names one of the built-in strategies for the common cases:
 //
-// Which themes exist is configured once, in polka's own config (see internal/polka). A Dot has a
-// theme when its base layer file for that theme exists.
+//   - Script (no Strategy): Themes lists the themes the Dot has, and Script (by default
+//     scripts/theme.sh) applies one of them.
+//   - Strategy: Layers and Target say which files go where; the Dot has a theme when its base
+//     layer file for it exists. Layer paths are relative to the Dot's root (Target may also
+//     start with "~/" or be absolute) and may contain the placeholders {theme} and {host}.
+//
+// Which themes exist is configured once, in polka's own config (see internal/polka).
 type Theme struct {
-	Strategy Strategy `json:"strategy"`
+	Strategy Strategy `json:"strategy,omitempty"`
 
-	Layers Layers `json:"layers"`
+	Layers Layers `json:"layers,omitzero"`
 
 	// Target is where the layers end up: a directory for StrategyLink, a file otherwise.
-	Target string `json:"target"`
+	Target string `json:"target,omitempty"`
+
+	// Script applies a theme, for Dots without a Strategy. Relative to the Dot's root;
+	// DefaultThemeScript if empty.
+	Script string `json:"script,omitempty"`
+
+	// Themes maps each theme the Dot has (polka's name for it) to the application's own name
+	// for it, which is passed to Script. For Dots without a Strategy; required for them.
+	Themes map[string]string `json:"themes,omitempty"`
 
 	// Reload is a shell command, run from the Dot's root, that makes a running application
 	// pick up the new theme. Optional.
 	Reload string `json:"reload,omitempty"`
+}
+
+// DefaultThemeScript is the script a Dot without a Strategy runs to apply a theme.
+const DefaultThemeScript = "scripts/theme.sh"
+
+// UsesScript reports whether the Dot applies themes with its own script, not a Strategy.
+func (t *Theme) UsesScript() bool { return t.Strategy == "" }
+
+// ScriptPath returns the Dot's theme script, relative to its root.
+func (t *Theme) ScriptPath() string {
+	if t.Script != "" {
+		return t.Script
+	}
+	return DefaultThemeScript
 }
 
 // Layers are the theme's files, applied in order: Base, then Common, then Host. Only Base is
@@ -131,10 +164,39 @@ func (l Layers) All() []Layer {
 
 // Validate reports every problem with the Theme at once.
 func (t *Theme) Validate() error {
+	if t.UsesScript() {
+		return t.validateScript()
+	}
+	return t.validateStrategy()
+}
+
+func (t *Theme) validateScript() error {
 	var errs []error
-	if !slices.Contains([]Strategy{StrategyLink, StrategyConcat, StrategyCopy}, t.Strategy) {
-		errs = append(errs, fmt.Errorf("theme.strategy: must be %q, %q, or %q, not %q",
-			StrategyLink, StrategyConcat, StrategyCopy, t.Strategy))
+	if len(t.Themes) == 0 {
+		errs = append(errs, errors.New("theme.themes: required without a strategy"))
+	}
+	for name := range t.Themes {
+		if name == "" {
+			errs = append(errs, errors.New("theme.themes: a theme name is empty"))
+		}
+	}
+	if t.Layers != (Layers{}) || t.Target != "" {
+		errs = append(errs, errors.New("theme.layers, theme.target: only with a strategy"))
+	}
+	if filepath.IsAbs(t.Script) || strings.HasPrefix(t.Script, "~") {
+		errs = append(errs, errors.New("theme.script: must be relative to the dot's root"))
+	}
+	return errors.Join(errs...)
+}
+
+func (t *Theme) validateStrategy() error {
+	var errs []error
+	if !slices.Contains([]Strategy{StrategyLink, StrategyConcat, StrategyCopy, StrategyRepoint}, t.Strategy) {
+		errs = append(errs, fmt.Errorf("theme.strategy: must be %q, %q, %q, or %q, not %q",
+			StrategyLink, StrategyConcat, StrategyCopy, StrategyRepoint, t.Strategy))
+	}
+	if t.Script != "" || len(t.Themes) > 0 {
+		errs = append(errs, errors.New("theme.script, theme.themes: only without a strategy"))
 	}
 	if t.Layers.Base == "" {
 		errs = append(errs, errors.New("theme.layers.base: required"))

@@ -216,6 +216,148 @@ func TestApplyCopy(t *testing.T) {
 	}
 }
 
+// addMux adds a repoint-strategy dot "mux", like tmux: the config sources ~/.config/mux/theme.conf,
+// which setup links to the host's default theme file.
+func (f *fixture) addMux() string {
+	f.write("mux/dot.json", `{"theme": { "strategy": "repoint",
+		"layers": {"base": "config/common/themes/{theme}.conf", "host": "config/{host}/themes/{theme}.conf"},
+		"target": "~/.config/mux/theme.conf"
+	}}`)
+	f.write("mux/config/rewgs-a/theme.conf", "plugin onedark\n")
+	f.write("mux/config/common/themes/onedark.conf", "plugin onedark\n")
+	f.write("mux/config/common/themes/gruvbox.conf", "plugin gruvbox\n")
+	f.write("mux/config/rewgs-a/themes/gruvbox.conf", "plugin gruvbox light\n")
+	link := filepath.Join(f.home, ".config", "mux", "theme.conf")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(f.dotfiles, "mux/config/rewgs-a/theme.conf"), link); err != nil {
+		f.t.Fatal(err)
+	}
+	return link
+}
+
+func TestApplyRepoint(t *testing.T) {
+	f := newFixture(t)
+	link := f.addMux()
+	s, out := f.switcher("rewgs-a")
+
+	for theme, want := range map[string]string{
+		"onedark": "mux/config/common/themes/onedark.conf",
+		"gruvbox": "mux/config/rewgs-a/themes/gruvbox.conf", // the last layer that exists
+	} {
+		if err := s.Apply(theme); err != nil {
+			t.Fatalf("%s: %v\n%s", theme, err, out)
+		}
+		got, err := os.Readlink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := filepath.Join(f.dotfiles, want); got != want {
+			t.Errorf("%s: theme.conf -> %s, want %s", theme, got, want)
+		}
+	}
+	if got := f.read(filepath.Join(f.dotfiles, "mux/config/rewgs-a/theme.conf")); got != "plugin onedark\n" {
+		t.Errorf("wrote through the symlink: the default theme.conf = %q", got)
+	}
+}
+
+func TestApplyRepointLeavesRealFileAlone(t *testing.T) {
+	f := newFixture(t)
+	link := f.addMux()
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(link, []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, out := f.switcher("rewgs-a")
+	if err := s.Apply("gruvbox"); err == nil {
+		t.Errorf("replacing a real file didn't fail\n%s", out)
+	}
+	if got := f.read(link); got != "mine\n" {
+		t.Errorf("theme.conf = %q, want it untouched", got)
+	}
+}
+
+// addEditor adds a script dot "editor", like VS Code: its script records its environment in
+// <dotfiles>/editor/ran.
+func (f *fixture) addEditor(script string) {
+	f.write("editor/dot.json", `{"hosts": "config", "theme": {"themes": {"onedark": "One Dark Pro", "gruvbox": "Gruvbox Dark Hard"}}}`)
+	f.write("editor/config/rewgs-a/settings.json", "{}")
+	if script == "" {
+		script = `#!/bin/sh
+echo "$POLKA_THEME|$POLKA_THEME_VALUE|$POLKA_HOST|$POLKA_STATE_DIR|$POLKA_NO_RELOAD|$(pwd)" > ran
+`
+	}
+	f.write("editor/scripts/theme.sh", script)
+	if err := os.Chmod(filepath.Join(f.dotfiles, "editor/scripts/theme.sh"), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestApplyScript(t *testing.T) {
+	f := newFixture(t)
+	f.addEditor("")
+	s, out := f.switcher("rewgs-a")
+	s.NoReload = true
+
+	if err := s.Apply("onedark"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	root := filepath.Join(f.dotfiles, "editor")
+	want := "onedark|One Dark Pro|rewgs-a|" + f.stateDir + "|1|" + root + "\n"
+	if got := f.read(filepath.Join(root, "ran")); got != want {
+		t.Errorf("script saw %q, want %q", got, want)
+	}
+}
+
+func TestApplyScriptDryRunDoesntRunIt(t *testing.T) {
+	f := newFixture(t)
+	f.addEditor("")
+	s, out := f.switcher("rewgs-a")
+	s.DryRun = true
+
+	if err := s.Apply("gruvbox"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(f.dotfiles, "editor", "ran")); err == nil {
+		t.Error("a dry run ran the script")
+	}
+	if want := `run scripts/theme.sh (theme gruvbox: "Gruvbox Dark Hard")`; !strings.Contains(out.String(), want) {
+		t.Errorf("dry run output %q doesn't contain %q", out, want)
+	}
+}
+
+func TestApplyScriptFailure(t *testing.T) {
+	f := newFixture(t)
+	f.addEditor("#!/bin/sh\necho 'no such theme' >&2\nexit 3\n")
+	s, out := f.switcher("rewgs-a")
+
+	err := s.Apply("onedark")
+	if err == nil || !strings.Contains(err.Error(), "no such theme") {
+		t.Errorf("err = %v, want the script's message\n%s", err, out)
+	}
+	if current, _ := state.CurrentTheme(f.stateDir); current != "" {
+		t.Errorf("a failed switch recorded the theme %q", current)
+	}
+}
+
+func TestApplyScriptFallback(t *testing.T) {
+	f := newFixture(t)
+	f.addEditor("")
+	s, out := f.switcher("rewgs-a")
+	s.Fallbacks = map[string]string{"gruvbox-material": "gruvbox"}
+
+	if err := s.Apply("gruvbox-material"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := f.read(filepath.Join(f.dotfiles, "editor", "ran")); !strings.HasPrefix(got, "gruvbox|Gruvbox Dark Hard|") {
+		t.Errorf("script saw %q, want the fallback", got)
+	}
+}
+
 func TestApplyReload(t *testing.T) {
 	f := newFixture(t)
 	// The reload command runs from the dot's root.

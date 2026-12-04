@@ -121,9 +121,23 @@
                     "enum": [
                         "link",
                         "concat",
-                        "copy"
+                        "copy",
+                        "repoint"
                     ],
-                    "description": "How the theme's layers reach the app."
+                    "description": "A built-in way for the theme's layers to reach the app. Leave out to use the dot's own script instead."
+                },
+                "script": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Without a strategy: the script that applies a theme, relative to the dot's root. Default: scripts/theme.sh."
+                },
+                "themes": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Without a strategy: the themes the app has, each mapped to the app's own name for it (passed to the script as POLKA_THEME_VALUE)."
                 },
                 "layers": {
                     "type": "object",
@@ -155,17 +169,39 @@
                 "target": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Where the layers end up: a directory for link, a file otherwise."
+                    "description": "Where the layers end up: a directory for link, a file for concat and copy, a symlink for repoint."
                 },
                 "reload": {
                     "type": "string",
                     "description": "A shell command that makes a running app pick up the theme."
                 }
             },
-            "required": [
-                "strategy",
-                "layers",
-                "target"
+            "oneOf": [
+                {
+                    "required": [
+                        "strategy",
+                        "layers",
+                        "target"
+                    ],
+                    "not": {
+                        "anyOf": [
+                            { "required": ["script"] },
+                            { "required": ["themes"] }
+                        ]
+                    }
+                },
+                {
+                    "required": [
+                        "themes"
+                    ],
+                    "not": {
+                        "anyOf": [
+                            { "required": ["strategy"] },
+                            { "required": ["layers"] },
+                            { "required": ["target"] }
+                        ]
+                    }
+                }
             ]
         }
     },

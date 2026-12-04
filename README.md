@@ -51,7 +51,7 @@ Every app switches, and each running one reloads live: kitty, nvim, tmux, Hyprla
 **Remove polka, and everything should still work. You only lose its conveniences.** That's a rule for polka's own design, and a recommendation for how to use it:
 
 - `dot.json` only describes your dotfiles; your apps never read it. Plain symlinks, or your own scripts, can do the same job.
-- Configs should load a default theme from your dotfiles first, and polka's theme layers after it, if they're there. An app that can't skip a missing file needs a default put in place by whatever sets it up.
+- Configs keep their normal theme setup: the theme plugin, built-in theme or theme file the app usually uses, with a default from your dotfiles. Polka's choice is layered after it, if it's there. An app that can't skip a missing file needs a default put in place by whatever sets it up.
 
 ## Contents
 
@@ -242,12 +242,43 @@ Options for every polka command:
   --host <name>     act as another host, e.g. `polka theme set onedark -n --host rewgs-arch`
 ```
 
-### The idea: a theme is a file in the app's own format
+### The idea: every app changes themes its own way
 
-Polka never generates an app's config, and it doesn't use a universal color format. A theme for kitty is a kitty config file, a theme for tmux is a tmux config file, and so on. Each app loads it through its **own** include, import or theme mechanism, so the app's config stays normal. The only thing in it that's about polka is where the layers are (see [Your dotfiles don't depend on polka](#your-dotfiles-dont-depend-on-polka)). All polka does is:
+Polka never generates an app's config, and it doesn't use a universal color format. There's also no one way to change an app's theme: tmux gets themes from TPM plugins, Ghostty and WezTerm pick a built-in theme by name, VS Code stores the theme in its settings, Hyprland just reads some colors. Forcing all of them into one scheme would make every config strange. So polka only does the parts that are the same for every app (which themes there are, fallbacks, the current theme, which host's config applies, the menu), and each app applies a theme **the way that app normally does**.
 
-1. point each theme layer at the right file, and
-2. run the app's normal reload command (a signal, `hyprctl reload`, `tmux source-file`, ...).
+An app does that in one of two ways:
+
+- **Its own script** (see [Theme scripts](#theme-scripts)): `scripts/theme.sh` gets the theme and does whatever the app needs. This is the general case.
+- **A built-in strategy**, for apps that load a theme file in their own format through their own include, import or theme mechanism. Polka points that file at the right theme, then runs the app's normal reload command (a signal, `hyprctl reload`, ...). The only thing in the app's config that's about polka is where the theme files are (see [Your dotfiles don't depend on polka](#your-dotfiles-dont-depend-on-polka)).
+
+Either way, the theme itself is whatever the app normally uses: a TPM plugin, a built-in theme's name, a theme file. Polka doesn't copy themes into your dotfiles.
+
+### Theme scripts
+
+Without a `strategy`, an app's `theme` section lists the themes it has, each mapped to the app's own name for it:
+
+```json
+"theme": {
+    "themes": {
+        "onedark": "Atom One Dark",
+        "gruvbox-material": "Gruvbox Material"
+    }
+}
+```
+
+Polka runs `scripts/theme.sh` (or `theme.script`) from the app's directory, with:
+
+| Variable            | Value                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `POLKA_THEME`       | The theme: polka's name for it (a fallback's, if one stands in).                            |
+| `POLKA_THEME_VALUE` | The app's name for it, from `themes`.                                                       |
+| `POLKA_HOST`        | The host whose config applies (see [Which host's overrides?](#which-hosts-overrides)). Empty if there's none. |
+| `POLKA_STATE_DIR`   | Polka's state directory (`~/.local/state/polka`), for files the app reads.                  |
+| `POLKA_NO_RELOAD`   | `1` with `--no-reload`: don't tell running instances. Otherwise empty.                      |
+
+The script must be executable. A non-zero exit fails that app, with the script's output as the error. Dry runs don't run scripts; they only say which would run.
+
+A script shouldn't change files tracked in your dotfiles: every switch would show up in `git status`. Write the choice somewhere the app reads, like polka's state directory or the app's own (untracked) settings.
 
 ### Layers
 
@@ -261,15 +292,16 @@ Each app has up to three layers per theme, applied in order. Later layers win.
 
 An override contains only what it changes, so you can retheme one color in one part of one app on one machine: one line in one file.
 
-### Strategies: how the layers reach the app
+### Strategies: built-in ways for the layers to reach the app
 
 Different apps can combine files in different ways, so each app's `dot.json` picks a strategy:
 
 | Strategy | What polka does                                                                                                                                                                              | For apps that...                                        | Examples                                                               |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `link`   | Symlinks each layer into the target directory as `<layer><ext>` (`base.conf`, `common.conf`, `host.conf`). A layer with no file links to an empty file. The app's config includes all three. | can include files, with later values winning            | kitty, ghostty, tmux, wezterm, neovim, Hyprland, fuzzel, wayle, waybar |
+| `link`   | Symlinks each layer into the target directory as `<layer><ext>` (`base.conf`, `common.conf`, `host.conf`). A layer with no file links to an empty file. The app's config includes all three. | can include files, with later values winning            | kitty, ghostty, wezterm, neovim, Hyprland, fuzzel, wayle, waybar       |
 | `concat` | Writes the layers that exist, in order, into one target file.                                                                                                                                | can't include files, but let later keys win             | btop, WeeChat                                                          |
 | `copy`   | Copies the last layer that exists to the target file.                                                                                                                                        | can do neither (e.g. TOML, which forbids repeated keys) | (planned: Halloy)                                                      |
+| `repoint` | Points the target, a symlink the app's config already reads (usually one setup made), at the last layer that exists. Never replaces anything but a symlink.                                | choose a theme with a whole config file, e.g. a theme plugin declaration | tmux (each theme file declares its TPM plugin)                         |
 
 Links and files are always replaced atomically (written under a temporary name, then renamed), and never by writing through an existing symlink.
 
@@ -354,11 +386,13 @@ All paths are relative to the app's directory unless noted otherwise.
 | `setup.config`        | string, list, or object            | Where the config goes (see [`config`](#config-where-things-go)).                                                                                                                                                         |
 | `setup.dependencies`  | list                               | Git repositories the config needs (see [Dependencies](#dependencies)).                                                                                                                                                   |
 | `setup.script`        | string, or object                  | A script to run last: one for every OS (`"scripts/setup.sh"`), or one per OS (`{"linux": "scripts/setup.sh", "windows": "scripts/setup.ps1"}`).                                                                          |
-| `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` | How the layers reach the app (see [Strategies](#strategies-how-the-layers-reach-the-app)).                                                                                                                               |
-| `theme.layers.base`   | string                             | The theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                                            |
+| `theme.strategy`      | `"link"` \| `"concat"` \| `"copy"` \| `"repoint"` | A built-in way for the layers to reach the app (see [Strategies](#strategies-built-in-ways-for-the-layers-to-reach-the-app)). Leave out to use a [theme script](#theme-scripts). |
+| `theme.themes`        | object                             | Without a strategy, required: each theme the app has, mapped to the app's name for it (`{"onedark": "Atom One Dark"}`). |
+| `theme.script`        | string                             | Without a strategy: the script that applies a theme. Default: `scripts/theme.sh`. |
+| `theme.layers.base`   | string                             | With a strategy: the theme file. Required. Must contain `{theme}`, and not `{host}`. The app has a theme exactly when this file exists for it.                                                                                            |
 | `theme.layers.common` | string                             | Optional. Must contain `{theme}`.                                                                                                                                                                                        |
 | `theme.layers.host`   | string                             | Optional. Must contain `{theme}`; usually contains `{host}`.                                                                                                                                                             |
-| `theme.target`        | string                             | `link`: the directory for the pointers. `concat`/`copy`: the file to write. May be absolute, start with `~/`, or be relative to the app's directory, and may contain `{host}`.                                           |
+| `theme.target`        | string                             | `link`: the directory for the pointers. `concat`/`copy`: the file to write. `repoint`: the symlink to point at the theme. May be absolute, start with `~/`, or be relative to the app's directory, and may contain `{host}`.                                           |
 | `theme.reload`        | string                             | Optional. A shell command (run with `sh`, from the app's directory) that makes running instances pick up the change.                                                                                                     |
 
 Polka rejects keys it doesn't know. For completion and checking in your editor, point at the [JSON Schema](./schema/dot.schema.json):
@@ -411,7 +445,9 @@ Everything polka records about a machine lives in `~/.local/state/polka/`:
 
 ## Roadmap
 
-- **Next: presets.** They work (`polka setup --preset <name>`), but none are defined yet. Decide which ones to have and what goes in each, starting with `default`; without it, plain `polka setup` only lists what there is.
+- **Themes for Obsidian, VS Code and the JetBrains IDEs,** as [theme scripts](#theme-scripts), in that order.
+- **Theme files written inside the dotfiles:** btop's `concat` target (`btop/config/themes/current.theme`) and fuzzel's `link` target (`fuzzel/config/<host>/current-theme/`) are in the dotfiles repo, so a theme switch can show up in `git status`. Move them out (e.g. to polka's state directory), or make sure they're ignored.
+- **Presets.** They work (`polka setup --preset <name>`), but none are defined yet. Decide which ones to have and what goes in each, starting with `default`; without it, plain `polka setup` only lists what there is.
 - **Theme section without placeholders:** replace the `{theme}`/`{host}` paths in `dot.json`'s `theme` with fields, like `config`'s.
 - **`install` and `reload` keys in `dot.json`,** with the same shape as `setup`: a script, or a description of what to do.
 - **`polka eject`:** write plain setup scripts from `dot.json`, for using the dotfiles without polka.

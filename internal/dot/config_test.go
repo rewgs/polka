@@ -133,7 +133,7 @@ func TestLoadConfigInvalid(t *testing.T) {
 				"layers": {"common": "/abs/{theme}.conf", "host": "config/{host}/x.conf"}
 			}}`,
 			[]string{
-				`theme.strategy: must be "link", "concat", or "copy", not "symlink"`,
+				`theme.strategy: must be "link", "concat", "copy", or "repoint", not "symlink"`,
 				"theme.layers.base: required",
 				"theme.target: required",
 				"theme.layers.common: must be relative",
@@ -150,7 +150,11 @@ func TestLoadConfigInvalid(t *testing.T) {
 		{"unknown key", `{"setup": {"dependancies": []}}`, []string{`unknown field "dependancies"`}},
 		{"unknown key in an entry", `{"setup": {"config": [{"dest": "~/x"}]}}`, []string{`unknown field "dest"`}},
 		{"unknown key in an OS's entry", `{"setup": {"config": {"linux": [{"dst": "~/x", "hots": true}]}}}`, []string{`unknown field "hots"`}},
-		{"unknown key in theme", `{"theme": {"themes": ["a"]}}`, []string{`unknown field "themes"`}},
+		{"unknown key in theme", `{"theme": {"theme": {"a": "b"}}}`, []string{`unknown field "theme"`}},
+		{"theme script without themes", `{"theme": {"script": "x.sh"}}`, []string{"theme.themes: required without a strategy"}},
+		{"theme script with layers", `{"theme": {"themes": {"a": "A"}, "target": "x"}}`, []string{"theme.layers, theme.target: only with a strategy"}},
+		{"theme script outside the dot", `{"theme": {"themes": {"a": "A"}, "script": "~/x.sh"}}`, []string{"theme.script: must be relative"}},
+		{"strategy with themes", `{"theme": {"strategy": "link", "layers": {"base": "{theme}"}, "target": "x", "themes": {"a": "A"}}}`, []string{"theme.script, theme.themes: only without a strategy"}},
 		{"trailing data", `{"name": "a"} {}`, []string{"after the end"}},
 		{"config of the wrong type", `{"setup": {"config": 3}}`, []string{"must be a destination or a list"}},
 		{"unknown OS", `{"setup": {"config": {"macOS": "~/x"}, "script": {"osx": "a.sh"}}}`, []string{`setup.config: unknown OS "macOS"`, `setup.script: unknown OS "osx"`}},

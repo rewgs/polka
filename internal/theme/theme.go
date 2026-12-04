@@ -1,6 +1,11 @@
 // Package theme applies a theme to a Dot, as described by the "theme" section of its dot.json.
 //
-// A theme has up to three layers per Dot, applied in order: base (the theme itself), common
+// Every application changes themes its own way, so polka doesn't assume one. A Dot can run its
+// own script (scripts/theme.sh by default), which gets the theme, the application's name for it
+// and the host in its environment (see Script), and does whatever that application needs.
+//
+// For the common cases, a Dot can instead name a built-in strategy. A theme has up to three
+// layers per Dot, applied in order: base (the theme itself), common
 // (tweaks shared by every host), and host (tweaks for one host). How the layers reach the
 // application depends on the Dot's strategy:
 //
@@ -9,6 +14,8 @@
 //     is linked to an empty file, so includes never break.
 //   - concat: the layers that exist are written, in order, to one target file.
 //   - copy: the last layer that exists is copied to the target file.
+//   - repoint: the target, a symlink the application's config already reads, is pointed at the
+//     last layer that exists.
 //
 // Afterwards, the Dot's reload command (if any) is run so a running application picks up the
 // change.
@@ -39,6 +46,10 @@ type Context struct {
 	EmptyFile string
 	// Home expands a leading "~/" in the target.
 	Home string
+	// StateDir is polka's state directory, passed to theme scripts.
+	StateDir string
+	// NoReload tells theme scripts not to make running applications pick up the change.
+	NoReload bool
 }
 
 // Action is one step of a Plan.
@@ -72,8 +83,28 @@ func NewPlan(d dot.Loaded, ctx Context) (*Plan, error) {
 		return nil, fmt.Errorf("%s: %w: dot isn't themable", d.Config.Name, ErrUnsupported)
 	}
 	if !Has(d, ctx.Theme) {
+		if t.UsesScript() {
+			return nil, fmt.Errorf("%s: %w: no %q in theme.themes", d.Config.Name, ErrUnsupported, ctx.Theme)
+		}
 		return nil, fmt.Errorf("%s: %w: no %q theme (no %s)", d.Config.Name, ErrUnsupported,
 			ctx.Theme, BasePath(d, ctx.Theme))
+	}
+
+	if t.UsesScript() {
+		p := &Plan{Dot: d.Config.Name, Actions: []Action{&Script{
+			Path:     filepath.Join(d.Root, t.ScriptPath()),
+			Rel:      t.ScriptPath(),
+			Dir:      d.Root,
+			Theme:    ctx.Theme,
+			Value:    t.Themes[ctx.Theme],
+			Host:     ctx.Host,
+			StateDir: ctx.StateDir,
+			NoReload: ctx.NoReload,
+		}}}
+		if t.Reload != "" {
+			p.Reload = &Reload{Command: t.Reload, Dir: d.Root}
+		}
+		return p, nil
 	}
 
 	layers, err := resolveLayers(d, ctx)
@@ -122,6 +153,14 @@ func NewPlan(d dot.Loaded, ctx Context) (*Plan, error) {
 			}
 		}
 		p.Actions = append(p.Actions, &Concat{Path: target, From: []string{last}})
+	case dot.StrategyRepoint:
+		var last string
+		for _, layer := range layers {
+			if layer.Exists {
+				last = layer.Path
+			}
+		}
+		p.Actions = append(p.Actions, &Repoint{Link: target, Target: last})
 	default:
 		return nil, fmt.Errorf("%s: unknown strategy %q", d.Config.Name, t.Strategy)
 	}
@@ -181,10 +220,15 @@ func BasePath(d dot.Loaded, theme string) string {
 	return filepath.Join(d.Root, expand(d.Config.Theme.Layers.Base, Context{Theme: theme}))
 }
 
-// Has reports whether d has theme: whether its base layer file for it exists.
+// Has reports whether d has theme: whether it's in theme.themes, or, for a Dot with a
+// strategy, whether its base layer file for it exists.
 func Has(d dot.Loaded, theme string) bool {
 	if d.Config.Theme == nil {
 		return false
+	}
+	if d.Config.Theme.UsesScript() {
+		_, ok := d.Config.Theme.Themes[theme]
+		return ok
 	}
 	info, err := os.Stat(BasePath(d, theme))
 	return err == nil && !info.IsDir()
@@ -220,6 +264,71 @@ func (l *Link) Describe() string {
 }
 
 func (l *Link) Do() error { return state.SymlinkAtomic(l.Target, l.Link) }
+
+// Script runs a Dot's theme script, from the Dot's root, with this in its environment:
+//
+//	POLKA_THEME        the theme (polka's name for it; a fallback's, if one stands in)
+//	POLKA_THEME_VALUE  the application's name for it, from theme.themes
+//	POLKA_HOST         the host whose config applies; empty if there's none
+//	POLKA_STATE_DIR    polka's state directory, for files the application reads
+//	POLKA_NO_RELOAD    "1" if running applications shouldn't be told; else empty
+//
+// The script's output is passed on. Dry runs don't run it.
+type Script struct {
+	Path, Rel, Dir string
+	Theme, Value   string
+	Host, StateDir string
+	NoReload       bool
+}
+
+func (s *Script) Describe() string {
+	return fmt.Sprintf("run %s (theme %s: %q)", s.Rel, s.Theme, s.Value)
+}
+
+func (s *Script) Do() error {
+	cmd := exec.Command(s.Path)
+	cmd.Dir = s.Dir
+	noReload := ""
+	if s.NoReload {
+		noReload = "1"
+	}
+	cmd.Env = append(os.Environ(),
+		"POLKA_THEME="+s.Theme,
+		"POLKA_THEME_VALUE="+s.Value,
+		"POLKA_HOST="+s.Host,
+		"POLKA_STATE_DIR="+s.StateDir,
+		"POLKA_NO_RELOAD="+noReload,
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		if msg := strings.TrimSpace(string(out)); msg != "" {
+			return fmt.Errorf("%s: %w: %s", s.Rel, err, msg)
+		}
+		return fmt.Errorf("%s: %w", s.Rel, err)
+	}
+	return nil
+}
+
+// Repoint makes Link a symlink to Target. Link may be missing or a symlink; anything else there
+// is left alone and reported, since it isn't polka's to replace.
+type Repoint struct {
+	Link   string
+	Target string
+}
+
+func (r *Repoint) Describe() string { return fmt.Sprintf("point %s -> %s", r.Link, r.Target) }
+
+func (r *Repoint) Do() error {
+	info, err := os.Lstat(r.Link)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return err
+	case info.Mode()&os.ModeSymlink == 0:
+		return fmt.Errorf("%s isn't a symlink; not replacing it", r.Link)
+	}
+	return state.SymlinkAtomic(r.Target, r.Link)
+}
 
 // Concat writes the contents of From, in order, to Path.
 type Concat struct {
